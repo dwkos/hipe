@@ -217,11 +217,13 @@ void Container::mouseEventOnChildFrame(QWebFrame* origin, const QString& eventNa
     QRect r = origin->geometry();
     int pageX = r.x() + x, pageY = r.y() + y;
 
-    //report it on the <iframe> if the client asked. offsetX/offsetY as for any mouse event on the element.
+    //report it on the <iframe> if the client asked. offsetX/offsetY as for any mouse event on the element:
+    //from the element's top-left corner at its real position in this page, whatever it is nested in.
     hipe_loc location = getIndexOfElement(sf->we);
     if(location && sf->we.handlesEvent(eventName)) {
+        QRect box = sf->we.geometry();
         QString detail = QString("%1,%2,%3,%4,%5,%6").arg(button).arg(pageX).arg(pageY)
-                .arg(pageX - sf->we.offsetLeft()).arg(pageY - sf->we.offsetTop()).arg(modifiers);
+                .arg(pageX - box.x()).arg(pageY - box.y()).arg(modifiers);
         client->sendInstruction(HIPE_OP_EVENT, eventName == "mousedown" ? sf->mouseDownRequestor : sf->mouseUpRequestor,
                                 location, {eventName.toStdString(), detail.toStdString()});
     }

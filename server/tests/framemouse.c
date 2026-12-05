@@ -157,6 +157,39 @@ int main() {
     clickAt(155, 305, fr);
     CHECK("M8 EVENT_CANCEL stops mousedown; mouseup still comes", !has("mousedown#") && has("mouseup#8:"));
 
+    /* offsetX/offsetY on nested elements: measured from the top-left (border) corner of the element whose event was
+     * requested, at its real place on the page, whatever is under the pointer. outer's corner is at (600,100);
+     * inner sits at left 20, top 30 inside outer's 3px border, so its corner is at (623,133); it holds text. */
+    hipe_send(s, HIPE_OP_APPEND_TAG, 0, 0, 4, "div", "", "", "");
+    hipe_loc outer = hipe_newest_location();
+    hipe_send(s, HIPE_OP_SET_STYLE, 0, outer, 2, "position", "absolute");
+    hipe_send(s, HIPE_OP_SET_STYLE, 0, outer, 2, "left", "600px");
+    hipe_send(s, HIPE_OP_SET_STYLE, 0, outer, 2, "top", "100px");
+    hipe_send(s, HIPE_OP_SET_STYLE, 0, outer, 2, "width", "300px");
+    hipe_send(s, HIPE_OP_SET_STYLE, 0, outer, 2, "height", "200px");
+    hipe_send(s, HIPE_OP_SET_STYLE, 0, outer, 2, "border", "3px solid black");
+    hipe_send(s, HIPE_OP_APPEND_TAG, 0, outer, 4, "div", "", "", "");
+    hipe_loc inner = hipe_newest_location();
+    hipe_send(s, HIPE_OP_SET_STYLE, 0, inner, 2, "position", "absolute");
+    hipe_send(s, HIPE_OP_SET_STYLE, 0, inner, 2, "left", "20px");
+    hipe_send(s, HIPE_OP_SET_STYLE, 0, inner, 2, "top", "30px");
+    hipe_send(s, HIPE_OP_SET_STYLE, 0, inner, 2, "width", "150px");
+    hipe_send(s, HIPE_OP_SET_STYLE, 0, inner, 2, "height", "60px");
+    hipe_send(s, HIPE_OP_SET_STYLE, 0, inner, 2, "border", "2px solid black");
+    hipe_send(s, HIPE_OP_SET_STYLE, 0, inner, 2, "font-size", "40px");
+    hipe_send(s, HIPE_OP_APPEND_TEXT, 0, inner, 1, "MMMMMM");
+    hipe_send(s, HIPE_OP_EVENT_REQUEST, 9, outer, 1, "mousedown");
+    hipe_send(s, HIPE_OP_EVENT_REQUEST, 10, inner, 1, "mousedown");
+    usleep(500000);
+
+    clickAt(650, 250, outer);
+    CHECK("P1 on an element's own area, the offset is from its corner", has("mousedown#9:1,650,250,50,150,0;"));
+    clickAt(640, 150, outer);
+    CHECK("P2 on a nested element's text, the outer element's offset is still from its own corner",
+          has("mousedown#9:1,640,150,40,50,0;"));
+    clickAt(640, 150, inner);
+    CHECK("P3 and the nested element's offset is from its corner", has("mousedown#10:1,640,150,17,17,0;"));
+
     kill(child, SIGTERM);
     hipe_close_session(s);
     printf("%s: %d failed\n", fails ? "FAIL" : "PASS", fails);

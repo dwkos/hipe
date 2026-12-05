@@ -31,6 +31,7 @@
 #include "CSSRuleList.h"
 #include "CSSStyleRule.h"
 #include "Document.h"
+#include "ClientRect.h"
 #include "DocumentFragment.h"
 #include "DOMSelection.h"
 #include "FrameSelection.h"
@@ -1849,7 +1850,6 @@ void QWebElement::requestEvent(const QString& eventName, void* usrPtr, uint64_t 
                 .arg(modifierMask(*wheelEvent));
         } else if (event->isMouseEvent()) {
             auto* mouseEvent = static_cast<MouseEvent*>(event);
-            auto* targetElement = static_cast<Element*>(mouseEvent->target());
 
             //click only returns button value and modifiers, other mouse events produce a
             //comma-separated list of button, absolute and relative coordinates, and modifiers.
@@ -1861,12 +1861,22 @@ void QWebElement::requestEvent(const QString& eventName, void* usrPtr, uint64_t 
                     .arg(modifierMask(*mouseEvent));
             } else {
                 // Format: which,pageX,pageY,offsetX,offsetY,modifiers
+                // offsetX/offsetY are measured from the top-left (border) corner of the element whose event
+                // was requested (the listener's element), not the innermost element under the pointer, and
+                // from its real position on the page, whatever it is nested in.
+                int offX = 0, offY = 0;
+                Node* listenerNode = event->currentTarget() ? event->currentTarget()->toNode() : nullptr;
+                if (listenerNode && is<Element>(*listenerNode)) {
+                    Ref<ClientRect> box = downcast<Element>(*listenerNode).getBoundingClientRect();
+                    offX = static_cast<int>(std::floor(mouseEvent->clientX() - box->left()));
+                    offY = static_cast<int>(std::floor(mouseEvent->clientY() - box->top()));
+                }
                 details = QString("%1,%2,%3,%4,%5,%6")
                     .arg(mouseEvent->button()+1)
                     .arg(mouseEvent->pageX())
                     .arg(mouseEvent->pageY())
-                    .arg(mouseEvent->pageX() - targetElement->offsetLeft())
-                    .arg(mouseEvent->pageY() - targetElement->offsetTop())
+                    .arg(offX)
+                    .arg(offY)
                     .arg(modifierMask(*mouseEvent));
             }
         } else if (event->isKeyboardEvent()) {
