@@ -1636,6 +1636,31 @@ instruction of their own that suits them better: see <tt>HIPE_OP_SET_ATTRIBUTE</
 <p>The attribute <tt>hipe-loc</tt> is reserved: in markup it gives an element a location, and it never stays in the
 document. See "Locations".</p>
 
+<h3>Tooltips</h3>
+
+<p>An element's <tt>title</tt> attribute is shown as a tooltip when the pointer rests on the element, or on anything
+inside it, for a moment. Elements inside it can give a <tt>title</tt> of their own. The text is shown as plain text, and
+line breaks in it start new lines.</p>
+
+<table><tbody>
+<tr><th>When</th><th>The tooltip</th></tr>
+<tr><td>The pointer rests on an element with a title</td><td>Shows near the pointer, over everything else in the application</td></tr>
+<tr><td>The pointer moves to another element with a title</td><td>Changes to the new title straight away</td></tr>
+<tr><td>The pointer leaves the element or the window</td><td>Goes away</td></tr>
+<tr><td>A click, key press or wheel turn</td><td>Goes away, and doesn't come back until the pointer reaches another title</td></tr>
+</tbody></table>
+
+<p>A tooltip stays inside the part of the application that is visible: in a frame, it never covers anything outside
+the frame. Where there isn't room for it below the pointer it goes above, and text too wide for the space is wrapped.</p>
+
+<p>The tooltip is a <tt>div</tt> with the class <tt>hipe-tooltip</tt>, so a theme or an application can style it with
+<tt>HIPE_OP_ADD_STYLE_RULE</tt>, for example <tt>.hipe-tooltip</tt> with <tt>background-color: navy; color: white</tt>.
+Colours, borders, padding, shadows and fonts can be changed. <tt>display: none</tt> turns tooltips off. Its
+margins are space it keeps around itself: <tt>margin-top</tt> adds distance below the pointer, <tt>margin-bottom</tt>
+adds distance when the tooltip is above it, and the margins stay inside the visible part of the application along
+with the tooltip, which keeps room for a shadow. Its position and layering can't be changed otherwise. The tooltip isn't part of the application's document: it has no location, and
+<tt>HIPE_OP_GET_CONTENT</tt> doesn't include it.</p>
+
 <h2>Styles</h2>
 
 <p>Any CSS property and value can be used with <tt>HIPE_OP_SET_STYLE</tt>, and any selector and
@@ -2911,6 +2936,11 @@ to Hipe in the HIPE_OP_EVENT_REQUEST call that set up these particular events.
 
 <p><tt>button</tt> is 1 for the left mouse button, 2 for the middle and 3 for the right.</p>
 
+<p><tt>pageX</tt> and <tt>pageY</tt> are the pointer's position on your page. <tt>offsetX</tt> and
+<tt>offsetY</tt> are its position relative to the top-left corner (the outer edge of the border) of the
+element the event was requested on, wherever that element sits on the page, including when the pointer is
+over text or another element inside it.</p>
+
 <p><tt>modifiers</tt> is always present, and is <tt>0</tt> when no modifier keys are held.
 Otherwise it's the sum of: 1 = Shift, 2 = Alt, 4 = Ctrl, 8 = Meta. For example, Ctrl+S
 gives a <tt>keydown</tt> detail of <tt>83,4</tt>, and Shift+Tab gives <tt>9,1</tt>. On the
@@ -3551,7 +3581,7 @@ Often a Hipe application would open a FIFO in 'nonblocking' mode which means an 
 <li>The client should then send a <tt>HIPE_OP_FIFO_OPEN</tt> instruction to location 0 (which then goes to the parent frame/framing manager to be relayed to the host application that it shares the FIFO resource with)</li>
 <li>The host application receives the <tt>HIPE_OP_FIFO_OPEN</tt> instruction and opens the FIFO at its end in the opposite direction to the mode requested by the client (e.g. if the client is reading, the host opens the FIFO for writing).</li>
 <li>At this point the host updates its internal status and may begin reading/writing operations on the FIFO.</li>
-<li>The host application sends the <tt>HIPE_OP_FIFO_OPEN</tt> instruction back in the other direction (by sending it to location 0). The arguments should be the same as those it received except that the file position should be updated as necessary to reflect the actual position in the file represented by the host (e.g. if the file is opened in append mode, the host should send back the position of the existing end of the file). The designated host application is always required to relay this instruction back regardless of the access mode. The framing manager relays it back to the client.</li>
+<li>The host application sends the <tt>HIPE_OP_FIFO_OPEN</tt> instruction back in the other direction (by sending it to location 0). The arguments should be the same as those it received. The designated host application is always required to relay this instruction back regardless of the access mode. The framing manager relays it back to the client.</li>
 <li>The client receives the <tt>HIPE_OP_FIFO_OPEN</tt> instruction, and begins reading/writing at its end.</li>
 <li>At this point the client updates its internal status and may begin reading/writing operations on the FIFO.</li>
 </ol>
@@ -3623,9 +3653,14 @@ swap, "client" and "host" here mean the new roles.</li>
 
 <p>For modes <tt>r</tt>,<tt>w</tt>,<tt>a</tt>, the starting position is implied and the total length is never specified when opening the transfer. <tt>arg[2]</tt> is not used in these modes. If the client is reading, the host writes the whole contents down the FIFO pipe until the end of the file or close of transfer. If the client is writing (or appending), it writes as much as it needs to and then closes the transfer.</p>
 
+<p>In <tt>a</tt> mode, the data the client writes is added after the existing end of the file. The client
+isn't told where that is: it may have been granted no other access to the file. The host adds the whole
+transfer as one unbroken block, which no other writer's data is mixed into, and if the transfer fails, the
+file is left as it was (see <tt>HIPE_OP_FIFO_CLOSE</tt>).</p>
+
 <p>For modes <tt>R</tt> and <tt>W</tt>, the client is able to specify a starting position within the file for the host to seek to. If it is reading, it is also useful to specify a maximum number of characters required so that the host does not write everything to the end of the file if the client only requires a fixed number of characters (e.g. a customer record in a database).</p>
 
-<p>For these modes <tt>arg[2]</tt> is specified as a starting position, optionally followed by a comma and a length in bytes, without spaces. A negative starting position means a distance from the end of the file, such that -1 in <tt>W</tt> mode is equivalent to <tt>a</tt>. A specified length of 0 is equivalent to omitting the length.</p>
+<p>For these modes <tt>arg[2]</tt> is specified as a starting position, optionally followed by a comma and a length in bytes, without spaces. The starting position is a non-negative number of bytes from the beginning of the file. A host that receives a negative position answers with <tt>HIPE_OP_FIFO_CLOSE</tt> and a reason, as for any open it can't serve. A specified length of 0 is equivalent to omitting the length.</p>
 
 
 <h3>Directories</h3>
@@ -3633,7 +3668,18 @@ swap, "client" and "host" here mean the new roles.</li>
 <p>If the filename of the shared resource has a trailing slash <tt>/</tt>, this means the resource is treated as a directory, and filenames within the directory can be specified in arg[3] regardless of the access mode used. If no filename is specified here, the client can access the directory itself, which shall be formatted as follows:</p>
 
 <pre>
-[iso date] [iso date] [size] [accessmodes] [filename]<i>\n</i>
+[creation date] [modified date] [size] [accessmodes] [filename]<i>\n</i>
+</pre>
+<p>with one line for each entry, and the fields separated by single spaces:</p>
+<ul>
+<li><strong>creation date</strong> and <strong>modified date</strong>: when the entry was created and when it was last modified, in ISO 8601 form in UTC, such as <tt>2026-11-24T22:35:10Z</tt>. See <em>Dates in the list</em> below.</li>
+<li><strong>size</strong>: the size of a file in bytes.</li>
+<li><strong>accessmodes</strong>: the access modes the client may use on the entry, such as <tt>r</tt>, <tt>rw</tt> or <tt>rwmMd</tt> (see <em>Changing the contents of a directory</em> below).</li>
+<li><strong>filename</strong>: the entry's name, relative to the directory resource. It is the last field, so it may contain spaces, and it runs to the end of the line.</li>
+</ul>
+<p>For example:</p>
+<pre>
+2026-11-20T09:14:02Z 2026-11-24T22:35:10Z 1834 rwmMd notes/todo.txt
 </pre>
 <p>Note that for filenames within a directory, the filename extension should be included if present (e.g. <tt>a_photograph.jpg</tt>) since for clients that are capable of dealing with directories, Hipe does not filter client abilities by file type within a directory, only the type of the main directory itself.</p>
 
@@ -3645,6 +3691,10 @@ swap, "client" and "host" here mean the new roles.</li>
    <li>A file within a subdirectory is prefixed by its subdirectory path, for example a picture with filename <tt>something.jpg</tt> inside an <tt>img/</tt> subdirectory would have its filename written as <tt>img/something.jpg</tt>.</li>
 </ul>
 Subject to what is sensible for each implementation, subdirectories are normally represented as separate items in the list regardless of whether they are empty or contain files. The presence of a trailing slash at the end of the filename indicates that the entry is a subdirectory. The size value given to a subdirectory is undefined and is not used, since there is no data to be read or transmitted through the FIFO from the subdirectory itself.
+
+<h4>Dates in the list</h4>
+
+<p>Not every system records when a file was created. Where the creation time isn't known, the host gives the time the entry's details last changed instead. On a POSIX system, for example, this is the status-change time (<tt>st_ctime</tt>), which changes when the entry is renamed or its permissions change, as well as when it is modified. A client should treat the creation date as a guide, and not rely on it staying the same for the life of the file.</p>
 
 
 
@@ -5391,8 +5441,9 @@ always the data itself, never an address.</p>
     <li><tt>&nbsp; &nbsp; arg[0]</tt>: The raw bytes of the file (or of this chunk of it).
     </li>
     <li><tt>&nbsp; &nbsp; arg[1]</tt>: The mime type of the data, e.g. <tt>"image/jpeg"</tt> or
-        <tt>"video/mp4"</tt>. Optional for an <tt>img</tt>, where <tt>"image/png"</tt> is assumed.
-        Required for audio and video.
+        <tt>"video/mp4"</tt>. For an <tt>img</tt> it can be left empty or given as just
+        <tt>"image"</tt>, and Hipe works out the format from the data. SVG is recognised this way too
+        (or give <tt>"image/svg+xml"</tt>). Required for audio and video.
     </li>
     <li><tt>&nbsp; &nbsp; arg[2]</tt>: Optional. <tt>"1"</tt> if more chunks of the same file will
         follow. See "Sending a file in chunks".
