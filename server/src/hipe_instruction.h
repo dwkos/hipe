@@ -163,6 +163,8 @@ extern "C" {
 /*
  * arg[0] is the binary contents of the media file to be applied to the element.
  * arg[1] is the mime type of the source file to be applied to the element, e.g. "image/jpeg"
+ * For an <img> it may be empty or just "image": the format is then worked out from the data,
+ * SVG included (SVG markup is shown as image/svg+xml).
  * arg[2] is optional: "1" means more chunks of the same file will follow in subsequent SET_SRC
  * calls to this same location (arg[1] only matters on the first chunk), anything else/omitted
  * means this is the final (or only) chunk. Chunking lets a large file be streamed in progressively

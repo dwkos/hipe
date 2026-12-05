@@ -442,6 +442,19 @@ static bool isBinaryMediaTarget(QWebElement& location) {
     return tag.compare("audio", Qt::CaseInsensitive) == 0 || tag.compare("video", Qt::CaseInsensitive) == 0;
 }
 
+// True if picture data (the whole file, or the first chunk of one) is SVG markup: its first
+// character, after any UTF-8 byte-order mark and white space, is '<'. No bitmap format the
+// engine decodes starts that way, so this needs only the start of the data.
+static bool looksLikeSvg(const char* data, size_t length) {
+    size_t i = 0;
+    if (length >= 3 && (unsigned char)data[0] == 0xEF && (unsigned char)data[1] == 0xBB
+            && (unsigned char)data[2] == 0xBF)
+        i = 3;
+    while (i < length && (data[i] == ' ' || data[i] == '\t' || data[i] == '\r' || data[i] == '\n'))
+        i++;
+    return i < length && data[i] == '<';
+}
+
 void handle_SET_SRC(Container* c, hipe_instruction* instruction, bool, QWebElement location) {
     // arg[2] == "1" means more chunks are still to come for this location; absent/anything else
     // means this is the final (possibly only) chunk. Old clients that only ever send 2 args leave
@@ -499,6 +512,12 @@ void handle_SET_SRC(Container* c, hipe_instruction* instruction, bool, QWebEleme
 
     bool isMedia = isBinaryMediaTarget(location);
     std::string mimetype(instruction->arg[1], instruction->arg_length[1]);
+    // The engine draws a picture with its full SVG engine only when the type is exactly
+    // image/svg+xml; any other type goes to the bitmap decoders, whose SVG reader is SVG Tiny
+    // (no clipping, masks or filters). So a generic type ("" or "image") is resolved here.
+    if(!isMedia && (mimetype.empty() || mimetype == "image")
+            && looksLikeSvg(instruction->arg[0], instruction->arg_length[0]))
+        mimetype = "image/svg+xml";
     if(!mimetype.size() && !isMedia) mimetype="image/png"; // media has no sensible default -- it needs a codecs-qualified type from the client.
 
     if (!moreComing) {
