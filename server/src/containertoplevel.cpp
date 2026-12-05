@@ -23,6 +23,7 @@
 #include "sanitation.h"
 #include "main.hpp"
 #include "mousecursor.h"
+#include "tooltip.h"
 
 #include <HipeCore/QWebFrame>
 #include <HipeCore/QWebPage>
@@ -504,13 +505,34 @@ WebGraphicsView::WebGraphicsView() : QGraphicsView()
     webItem->resize(size());
 }
 
+WebView::WebView() : QGraphicsWebView() {
+    tooltip = new Tooltip(this);
+}
+
+void WebView::hoverMoveEvent(QGraphicsSceneHoverEvent* event) {
+    tooltip->pointerMoved(event->pos().toPoint()); //the item fills the view from (0,0): item = viewport coordinates.
+    QGraphicsWebView::hoverMoveEvent(event);
+}
+
+void WebView::hoverLeaveEvent(QGraphicsSceneHoverEvent* event) {
+    tooltip->pointerLeft();
+    QGraphicsWebView::hoverLeaveEvent(event);
+}
+
+void WebView::wheelEvent(QGraphicsSceneWheelEvent* event) {
+    tooltip->dismiss();
+    QGraphicsWebView::wheelEvent(event);
+}
+
 void WebView::mousePressEvent(QGraphicsSceneMouseEvent* event) {
+    tooltip->dismiss();
     QGraphicsWebView::mousePressEvent(event);
     //WebKit has now moved focus to the frame that was clicked.
     Container::noteUserInput(page()->currentFrame());
 }
 
 void WebView::keyPressEvent(QKeyEvent* event) {
+    tooltip->dismiss();
     Container::noteUserInput(page()->currentFrame());
     QGraphicsWebView::keyPressEvent(event);
 }

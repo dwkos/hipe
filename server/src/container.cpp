@@ -23,6 +23,7 @@
 #include "sanitation.h"
 #include "main.hpp"
 #include "instructionhandler.h"
+#include "tooltip.h"
 
 #include <HipeCore/QWebPage>
 #include <QInputMethodEvent>
@@ -44,7 +45,8 @@ Container::Container(Connection* bridge, std::string clientName, int themeIndex)
     //or 0 (no themes loaded).
         themeIndex = (maxLoadedStyleSheetIndex > 0) ? 1 : 0;
     }
-    stylesheet = globalStyleSheets[themeIndex].c_str();
+    stylesheet = Tooltip::defaultStyle(); //hiped's own base rules, ahead of the theme so it can restyle them.
+    stylesheet += globalStyleSheets[themeIndex].c_str();
     //initialise our stylesheet rules to any global rules that have been loaded
     //in from a CSS file.
 

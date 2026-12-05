@@ -29,7 +29,8 @@ SOURCES += main.cpp \
     common.c \
     sanitation.cpp \
     instructionhandler.cpp \
-    mousecursor.cpp
+    mousecursor.cpp \
+    tooltip.cpp
 
 
 HEADERS += main.hpp \
@@ -44,7 +45,8 @@ HEADERS += main.hpp \
     hipe_instruction.h \
     sanitation.h \
     instructionhandler.h \
-    mousecursor.h
+    mousecursor.h \
+    tooltip.h
 
 QMAKE_CXXFLAGS += -std=c++17 -Ofast -pthread
 

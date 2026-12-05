@@ -35,16 +35,22 @@
 // Forward declarations
 class Container;
 class MouseCursor;
+class Tooltip;
 
 class WebView : public QGraphicsWebView {
     Q_OBJECT
 public:
-    WebView() : QGraphicsWebView() {}
+    WebView();
+    Tooltip* tooltip;
 protected:
     //record which frame the user clicked or typed in (see Container::noteUserInput()).
     void mousePressEvent(QGraphicsSceneMouseEvent*) override;
     void keyPressEvent(QKeyEvent*) override;
     bool focusNextPrevChild(bool next) override;
+    //the pointer's movements and the input that dismisses a tooltip (see Tooltip).
+    void hoverMoveEvent(QGraphicsSceneHoverEvent*) override;
+    void hoverLeaveEvent(QGraphicsSceneHoverEvent*) override;
+    void wheelEvent(QGraphicsSceneWheelEvent*) override;
 };
 
 class WebGraphicsView : public QGraphicsView {
