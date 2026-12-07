@@ -44,6 +44,7 @@
 #include "container.h"
 #include "connection.h"
 #include <map>
+#include <vector>
 #include <thread>
 #include <mutex>
 #include <signal.h>
@@ -265,6 +266,7 @@ int main(int argc, char *argv[])
                     "\t- Multiple CSS filenames may be specified (separated a `:`) to enable multiple indexed\n"
                     "\t  theme environments via the HIPE_THEME environment variable.\n"
                     "\t- Note: where multiple CSS files are listed, the `~` token should not be used in path names.\n"
+                    "\t- Without --css, the files listed in /etc/hipe/themes are loaded, if it exists.\n"
                 "--cursor\n\tProvides an alternative mouse cursor on systems where a regular cursor is unavailable.\n"
                 "--fill\n\tTop level frames fill the entire screen.\n"
                 "--keyfile (file path)\n\tCreate top-level host key file with a custom path and filename.\n"
@@ -367,50 +369,55 @@ int main(int argc, char *argv[])
     }
 
 
-    if(stylesheetArg.size()) { //load the stylesheet into a string
-
-        //allow a list of stylesheet files separated by colons ':'
-        //If a list is provided this enables multiple 'themes' to be selected
-        //via environment variables when clients start up.
-        std::string cssFilename;
-        size_t delimPos = 0, strPos = 0;
-        Container::maxLoadedStyleSheetIndex = 0;
+    //THEMES...
+    //The stylesheets to load, in theme order (HIPE_THEME 1 first): from --css if given, otherwise from the
+    //list in /etc/hipe/themes, if it exists.
+    std::vector<std::string> cssFilenames;
+    if(stylesheetArg.size()) {
+        //a list of stylesheet files separated by colons ':' (or just one).
+        size_t strPos = 0;
         while(strPos < stylesheetArg.size()) {
-        //loop over all CSS filenames specified via the --css argument.
-            //extract the next filename from the ':' delimited list
-            //(there may only be one css filename with no delimiter used)
-            delimPos = stylesheetArg.find(':', strPos);
-            size_t firstChar, lastChar;
-            firstChar = strPos;
-            if(delimPos == std::string::npos) {
-            //no remaining delimeter. Read next filename up to end of string.
-                lastChar = stylesheetArg.size()-1;
-            } else {
-                lastChar = delimPos - 1;
-            }
-            cssFilename = stylesheetArg.substr(firstChar, 1+lastChar-firstChar);
-            strPos = lastChar+2; //skip over the delimiter for the next starting point
-                                 //in the next iteration of the while loop
-
-            //load the current filename
-            std::ifstream cssFile(cssFilename);
-            if(!cssFile.is_open()) {
-                std::cerr << "hiped: Could not open stylesheet file " << cssFilename << "\n";
-                return 1;
-            } else if(verbose) {
-                std::cerr << "hiped: Using CSS stylesheet at " << cssFilename << "\n";
-            }
-            std::stringstream buffer;
-            buffer << cssFile.rdbuf();
-            cssFile.close();
-            ++Container::maxLoadedStyleSheetIndex;
-            Container::globalStyleSheets[Container::maxLoadedStyleSheetIndex] = buffer.str();
-            //for now we overwrite all but the last CSS file and just use the last one!
-
-            if(Container::maxLoadedStyleSheetIndex+1 >= MAX_N_STYLESHEETS) break;
-            //never load more stylesheets than the allocated array size.
+            size_t delimPos = stylesheetArg.find(':', strPos);
+            if(delimPos == std::string::npos) delimPos = stylesheetArg.size();
+            cssFilenames.push_back(stylesheetArg.substr(strPos, delimPos - strPos));
+            strPos = delimPos + 1; //skip over the delimiter
         }
+    } else {
+        //The format of the themes file: one stylesheet per line, in theme order. A name with no '/' is in
+        ///etc/hipe. Blank lines and lines starting with '#' are ignored.
+        std::ifstream themeList("/etc/hipe/themes");
+        if(themeList.is_open() && verbose)
+            std::cerr << "hiped: Using the theme list in /etc/hipe/themes\n";
+        std::string line;
+        while(std::getline(themeList, line)) {
+            size_t first = line.find_first_not_of(" \t\r");
+            if(first == std::string::npos || line[first] == '#') continue;
+            size_t last = line.find_last_not_of(" \t\r");
+            std::string name = line.substr(first, last + 1 - first);
+            if(name.find('/') == std::string::npos) name = "/etc/hipe/" + name;
+            cssFilenames.push_back(name);
+        }
+    }
 
+    Container::maxLoadedStyleSheetIndex = 0;
+    for(const std::string& cssFilename : cssFilenames) {
+        if(Container::maxLoadedStyleSheetIndex+1 >= MAX_N_STYLESHEETS) break;
+        //never load more stylesheets than the allocated array size.
+
+        //A stylesheet that can't be read stops hiped, rather than being skipped: skipping it would renumber
+        //the themes after it.
+        std::ifstream cssFile(cssFilename);
+        if(!cssFile.is_open()) {
+            std::cerr << "hiped: Could not open stylesheet file " << cssFilename << "\n";
+            return 1;
+        } else if(verbose) {
+            std::cerr << "hiped: Using CSS stylesheet at " << cssFilename << "\n";
+        }
+        std::stringstream buffer;
+        buffer << cssFile.rdbuf();
+        cssFile.close();
+        ++Container::maxLoadedStyleSheetIndex;
+        Container::globalStyleSheets[Container::maxLoadedStyleSheetIndex] = buffer.str();
     }
 
     char default_path[200]; //determine default runtime path for the current user.

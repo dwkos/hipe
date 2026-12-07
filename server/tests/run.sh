@@ -19,8 +19,9 @@ done
 Xephyr "$disp" -screen 1024x768 -ac > "$work/xephyr.log" 2>&1 &
 xephyr=$!
 sleep 2
+# (--css /dev/null: no theme, rather than the ones listed in /etc/hipe/themes)
 (cd "$root/server" && exec env -u WAYLAND_DISPLAY DISPLAY=$disp QT_QPA_PLATFORM=xcb ./hiped --fill \
-    --socket "$work/h.sock" --keyfile "$work/h.key" > "$work/hiped.log" 2>&1) &
+    --socket "$work/h.sock" --keyfile "$work/h.key" --css /dev/null > "$work/hiped.log" 2>&1) &
 hiped=$!
 i=0; while ! grep -q Listening "$work/hiped.log" 2>/dev/null && [ $i -lt 50 ]; do sleep 0.2; i=$((i+1)); done
 export DISPLAY=$disp HIPE_SOCKET="$work/h.sock" HIPE_KEYFILE="$work/h.key"

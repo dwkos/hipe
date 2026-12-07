@@ -91,8 +91,8 @@ packaging bug.
 ## Running and testing end to end
 
 1. Start the server: `./hiped` (needs a running X11 or Wayland session; `--fill` for fullscreen,
-   `--socket <path>` / `--keyfile <path>` to override the defaults, `--css a.css:b.css` for themes,
-   `--help` for the rest).
+   `--socket <path>` / `--keyfile <path>` to override the defaults, `--css a.css:b.css` for themes
+   (without it, the list in `/etc/hipe/themes`), `--help` for the rest).
 2. Run any client, e.g. `api/test/hipe-clock` or `api/test/hipe-calc`.
 3. `hiped` prints `Listening on <socket path>` on startup; clients that fail to reach it print
    `Hipe: Could not connect to socket: ...`.
