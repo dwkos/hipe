@@ -81,6 +81,8 @@ public:
 
 private:
     Container* cc;
+    QMetaObject::Connection screenSizeConnection; //(used if filling the screen)
+    void fillScreen();
 
 protected:
     bool eventFilter(QObject* obj, QEvent* event) override;

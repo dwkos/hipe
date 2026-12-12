@@ -386,10 +386,9 @@ WebWindow::WebWindow(Container* cc)
 
     if(fillscreen) {
     //in the absense of a window manager, this is a 'root' window that fills
-    //the screen.
-        move(0,0);
-        resize(QApplication::primaryScreen()->availableSize().width(),
-                        QApplication::primaryScreen()->availableSize().height());
+    //the screen, and goes on doing so when the monitor is changed or only turned on later.
+        fillScreen();
+        connect(qApp, &QGuiApplication::primaryScreenChanged, this, [this] {fillScreen();});
     }
 
     webView = new WebGraphicsView();
@@ -413,6 +412,16 @@ WebWindow::WebWindow(Container* cc)
 
     //Don't display the window yet, until boilerplate markup is added in initBoilerplate.
     //This should reduce a little flicker (e.g. white background appears for an instant before being restyled.)
+}
+
+void WebWindow::fillScreen()
+//Fits the window to the screen, now and whenever the screen's size changes.
+{
+    disconnect(screenSizeConnection); //(the screen might not be the one it was)
+    QScreen* s = QApplication::primaryScreen();
+    if(!s) return; //no monitor. Keep the size it had.
+    screenSizeConnection = connect(s, &QScreen::availableGeometryChanged, this, [this] {fillScreen();});
+    if(!s->availableSize().isEmpty()) setGeometry(s->availableGeometry());
 }
 
 bool WebWindow::eventFilter(QObject* obj, QEvent* event)
