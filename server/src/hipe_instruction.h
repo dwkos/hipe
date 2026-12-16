@@ -365,8 +365,8 @@ extern "C" {
 /*Request that the location itself be removed from the document.
  */
 
-#define HIPE_OP_CARAT_POSITION 50  //deprecated incorrect spelling
-#define HIPE_OP_CARET_POSITION 50  //correct spelling
+#define HIPE_OP_CARET_POSITION 50
+#define HIPE_OP_CARAT_POSITION HIPE_OP_CARET_POSITION  //deprecated incorrect spelling
 /*Sets the position of the text entry carat, or selects a range of text, in an input element such as a
  *<textarea> tag or an element with the contenteditable attribute.
  * arg[0] == character offset of the selection anchor (where the selection starts)
@@ -379,8 +379,8 @@ extern "C" {
  * if the element contains neither the carat nor selected text (a plain carat is reported as e.g. 3,3).
  */
 
-#define HIPE_OP_GET_CARAT_POSITION 51 //deprecated incorrect spelling
-#define HIPE_OP_GET_CARET_POSITION 51 //correct spelling
+#define HIPE_OP_GET_CARET_POSITION 51
+#define HIPE_OP_GET_CARAT_POSITION HIPE_OP_GET_CARET_POSITION  //deprecated incorrect spelling
 /*Requests the sever to send the client a HIPE_OP_CARET_POSITION instruction
  *containing the *current* state of the input element.
  */
