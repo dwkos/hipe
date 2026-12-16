@@ -102,10 +102,10 @@ int main() {
     /* caret and selection */
     hipe_loc ed = tag(0, "div", "", "", "hello world");
     hipe_send(s, HIPE_OP_SET_ATTRIBUTE, 0, ed, 2, "contenteditable", "true");
-    hipe_send(s, HIPE_OP_CARAT_POSITION, 0, ed, 2, "6", "11");
-    ask(ed, HIPE_OP_GET_CARAT_POSITION, HIPE_OP_CARAT_POSITION, 0, "", "");
+    hipe_send(s, HIPE_OP_CARET_POSITION, 0, ed, 2, "6", "11");
+    ask(ed, HIPE_OP_GET_CARET_POSITION, HIPE_OP_CARET_POSITION, 0, "", "");
     char anchor[16]; snprintf(anchor, sizeof anchor, "%s", argOf(0)); argOf(1);
-    CHECK("CARAT_POSITION / GET_CARAT_POSITION round trip", !strcmp(anchor, "6") && !strcmp(v, "11"));
+    CHECK("CARET_POSITION / GET_CARET_POSITION round trip", !strcmp(anchor, "6") && !strcmp(v, "11"));
     ask(0, HIPE_OP_GET_SELECTION, HIPE_OP_CONTENT_RETURN, 1, "0", ""); argOf(0);
     CHECK("GET_SELECTION returns the selected text", !strcmp(v, "world"));
 
@@ -116,7 +116,7 @@ int main() {
     content(ed, "0"); CHECK("EDIT_ACTION t replaces the selection", !strcmp(v, "hello there"));
     hipe_send(s, HIPE_OP_EDIT_ACTION, 0, 0, 1, "z");
     content(ed, "0"); CHECK("EDIT_ACTION z undoes it", !strcmp(v, "hello world"));
-    hipe_send(s, HIPE_OP_CARAT_POSITION, 0, ed, 2, "0", "0");
+    hipe_send(s, HIPE_OP_CARET_POSITION, 0, ed, 2, "0", "0");
     ask(0, HIPE_OP_EDIT_STATUS, HIPE_OP_EDIT_STATUS, 1, "xc", ""); argOf(1);
     CHECK("EDIT_STATUS without a selection: no cut or copy", !strcmp(v, "ee"));
     hipe_send(s, HIPE_OP_EDIT_ACTION, 0, 0, 1, "a");

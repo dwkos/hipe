@@ -281,7 +281,7 @@ td:first-child tt {
 <li><a href="#documentation-hipe-api-hipe-op-canvas-query">HIPE_OP_CANVAS_QUERY</a></li>
 <li><a href="#documentation-hipe-api-hipe-op-canvas-query-return">HIPE_OP_CANVAS_QUERY_RETURN</a></li>
 <li><a href="#documentation-hipe-api-hipe-op-canvas-set-property">HIPE_OP_CANVAS_SET_PROPERTY</a></li>
-<li><a href="#documentation-hipe-api-hipe-op-carat-position">HIPE_OP_CARAT_POSITION</a></li>
+<li><a href="#documentation-hipe-api-hipe-op-carat-position">HIPE_OP_CARET_POSITION</a></li>
 <li><a href="#documentation-hipe-api-hipe-op-clear">HIPE_OP_CLEAR</a></li>
 <li><a href="#documentation-hipe-api-hipe-op-container-grant">HIPE_OP_CONTAINER_GRANT</a></li>
 <li><a href="#documentation-hipe-api-hipe-op-content-return">HIPE_OP_CONTENT_RETURN</a></li>
@@ -314,7 +314,7 @@ td:first-child tt {
 <li><a href="#documentation-hipe-api-hipe-op-get-attribute">HIPE_OP_GET_ATTRIBUTE</a></li>
 <li><a href="#documentation-hipe-api-hipe-op-get-audiovideo-state">HIPE_OP_GET_AUDIOVIDEO_STATE</a></li>
 <li><a href="#documentation-hipe-api-hipe-op-get-by-id">HIPE_OP_GET_BY_ID</a></li>
-<li><a href="#documentation-hipe-api-hipe-op-get-carat-position">HIPE_OP_GET_CARAT_POSITION</a></li>
+<li><a href="#documentation-hipe-api-hipe-op-get-carat-position">HIPE_OP_GET_CARET_POSITION</a></li>
 <li><a href="#documentation-hipe-api-hipe-op-get-content">HIPE_OP_GET_CONTENT</a></li>
 <li><a href="#documentation-hipe-api-hipe-op-get-first-child">HIPE_OP_GET_FIRST_CHILD</a></li>
 <li><a href="#documentation-hipe-api-hipe-op-get-frame-key">HIPE_OP_GET_FRAME_KEY</a></li>
@@ -2375,15 +2375,15 @@ HTML Canvas 2D Context specification (e.g. <tt>"fillStyle"</tt>, <tt>"strokeStyl
 <p>Note that <tt>setLineDash</tt> is a method in the Canvas 2D specification, not a property &mdash; set it
 via <tt>HIPE_OP_CANVAS_ACTION</tt> instead, described on that instruction's reference page.</p>
 </div>
-<h3 id="documentation-hipe-api-hipe-op-carat-position" class="unrollheading unrollheading2">HIPE_OP_CARAT_POSITION</h3>
+<h3 id="documentation-hipe-api-hipe-op-carat-position" class="unrollheading unrollheading2">HIPE_OP_CARET_POSITION</h3>
 <div class="unrollsection unrollsection2">
 <h1>Instruction set reference</h1>
 
-<h2><tt>HIPE_OP_CARAT_POSITION</tt></h2>
+<h2><tt>HIPE_OP_CARET_POSITION</tt></h2>
 
 <p>This instruction relates to the current position of the text entry carat (cursor position, or range of selected text) in an input element such as a <tt>textarea</tt> tag, or in an element with the <tt>contenteditable</tt> attribute.</p>
 
-<p>The instruction may be sent to the server in order to move the text cursor position or select a range of text. It can also be received from the server in response to a <tt>HIPE_OP_GET_CARAT_POSITION</tt> instruction, to get the current text entry and/or selection position.</p>
+<p>The instruction may be sent to the server in order to move the text cursor position or select a range of text. It can also be received from the server in response to a <tt>HIPE_OP_GET_CARET_POSITION</tt> instruction, to get the current text entry and/or selection position.</p>
 
 <ul>
     <li><tt>location</tt>: The element for which to set the text entry carat position.
@@ -2407,7 +2407,7 @@ via <tt>HIPE_OP_CANVAS_ACTION</tt> instead, described on that instruction's refe
 
 <h3>Notes</h3>
 
-<p>If <tt>arg[0]</tt> is empty, the instruction is ignored. <tt>HIPE_OP_GET_CARAT_POSITION</tt> replies with empty arguments when the element contains neither the cursor nor selected text, so sending back what it returned never moves the selection. Arguments that aren't whole numbers are also ignored.</p>
+<p>If <tt>arg[0]</tt> is empty, the instruction is ignored. <tt>HIPE_OP_GET_CARET_POSITION</tt> replies with empty arguments when the element contains neither the cursor nor selected text, so sending back what it returned never moves the selection. Arguments that aren't whole numbers are also ignored.</p>
 
 <p>Setting the carat in an element with the <tt>contenteditable</tt> attribute also gives that element keyboard focus.</p>
 
@@ -2506,7 +2506,7 @@ replacement, to be applied to the text as returned by the previous mode <tt>4</t
 <tt>X</tt>, <tt>5</tt>, <tt>0</tt>, <tt>delta</tt>: replace 0 characters at position 5 with <tt>X</tt>. If nothing has
 changed, the reply is an empty string, <tt>0</tt>, <tt>0</tt>, <tt>delta</tt>, which changes nothing when applied.</p>
 
-<p>Characters are Unicode code points, as in <tt>HIPE_OP_CARAT_POSITION</tt>: count UTF-8 characters, not bytes. The
+<p>Characters are Unicode code points, as in <tt>HIPE_OP_CARET_POSITION</tt>: count UTF-8 characters, not bytes. The
 reported change is the smallest one that turns the previous text into the new one. It always produces the right
 text, but it isn't necessarily where the user typed: in <tt>hello</tt>, typing another <tt>l</tt> after the first
 <tt>l</tt> may be reported as an insertion after the second one, since both give the same result.</p>
@@ -2753,7 +2753,7 @@ is inserting a tab or indentation when the user presses Tab, after cancelling th
 <p>If <tt>arg[1]</tt> is empty, <tt>t</tt> deletes the selected text instead, as the Delete key would,
 and leaves the text cursor where the selection was. This is one step for undo. If no text is selected
 (there is only a text cursor), nothing is deleted. To remove a particular range, select it first with
-<tt>HIPE_OP_CARAT_POSITION</tt>.</p>
+<tt>HIPE_OP_CARET_POSITION</tt>.</p>
 
 <p><b>Undo and redo</b> act on the undo history of the focused frame's document. Each frame has its own
 undo history, so undoing in one application never reverts an edit made in another.</p>
@@ -4319,15 +4319,15 @@ of the requested element.
 
 
 </div>
-<h3 id="documentation-hipe-api-hipe-op-get-carat-position" class="unrollheading unrollheading2">HIPE_OP_GET_CARAT_POSITION</h3>
+<h3 id="documentation-hipe-api-hipe-op-get-carat-position" class="unrollheading unrollheading2">HIPE_OP_GET_CARET_POSITION</h3>
 <div class="unrollsection unrollsection2">
 <h1>Instruction set reference</h1>
 
-<h2><tt>HIPE_OP_GET_CARAT_POSITION</tt></h2>
+<h2><tt>HIPE_OP_GET_CARET_POSITION</tt></h2>
 
 <p>Gets the current position of the text entry cursor in an element, or the range of text selected in it.
 </p>
-<p>The display server responds with a <tt>HIPE_OP_CARAT_POSITION</tt> instruction. Its <tt>arg[0]</tt> is the character offset of the selection's anchor (where the selection starts) and its <tt>arg[1]</tt> is the offset of the selection's focus (where it ends, which is where the cursor is). They are equal when no text is selected, and <tt>arg[1]</tt> is less than <tt>arg[0]</tt> when the text was selected backwards. Offsets are counted as described on the <tt>HIPE_OP_CARAT_POSITION</tt> page.</p>
+<p>The display server responds with a <tt>HIPE_OP_CARET_POSITION</tt> instruction. Its <tt>arg[0]</tt> is the character offset of the selection's anchor (where the selection starts) and its <tt>arg[1]</tt> is the offset of the selection's focus (where it ends, which is where the cursor is). They are equal when no text is selected, and <tt>arg[1]</tt> is less than <tt>arg[0]</tt> when the text was selected backwards. Offsets are counted as described on the <tt>HIPE_OP_CARET_POSITION</tt> page.</p>
 
 
 <ul>
@@ -4598,7 +4598,7 @@ a cursor at <tt>arg[0]</tt>. If both arguments are empty, the request is for the
 
 <h3>Notes</h3>
 
-<p>Offsets are counted exactly as for <tt>HIPE_OP_CARAT_POSITION</tt>: in characters, in the element's value
+<p>Offsets are counted exactly as for <tt>HIPE_OP_CARET_POSITION</tt>: in characters, in the element's value
 for <tt>input</tt> and <tt>textarea</tt> elements and otherwise in its text as laid out (the text
 <tt>HIPE_OP_GET_CONTENT</tt> returns in mode <tt>2</tt>). Negative offsets count from the end: <tt>-1</tt> is the
 position after the last character. For example, "0" and "-1" request the whole text. The order of the two
@@ -5338,8 +5338,8 @@ A cursor set on another element keeps the colours it was created with; set it ag
 <table>
     <tr><th>Element</th><th>Caret or selection after <tt>SET_FOCUS</tt></th></tr>
     <tr><td>Text input, textarea, editable element focused before</td><td>As it was when the element last lost focus.</td></tr>
-    <tr><td>Text input, first focus</td><td>Caret at the end of its value, or as <tt>HIPE_OP_CARAT_POSITION</tt> set it.</td></tr>
-    <tr><td>Textarea or editable element, first focus</td><td>Caret at the start, or as <tt>HIPE_OP_CARAT_POSITION</tt> set it.</td></tr>
+    <tr><td>Text input, first focus</td><td>Caret at the end of its value, or as <tt>HIPE_OP_CARET_POSITION</tt> set it.</td></tr>
+    <tr><td>Textarea or editable element, first focus</td><td>Caret at the start, or as <tt>HIPE_OP_CARET_POSITION</tt> set it.</td></tr>
     <tr><td><tt>&lt;iframe&gt;</tt></td><td>Focus goes to the element focused last inside the frame.</td></tr>
 </table>
 

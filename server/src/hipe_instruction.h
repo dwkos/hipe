@@ -245,7 +245,7 @@ extern "C" {
 #define HIPE_OP_SET_FOCUS          33
 /* Keyboard-focuses the element at location (an <iframe>: the element focused last inside it). A text field or
  * editable element gets back the caret/selection it had when it last lost focus; the first time, it gets the one
- * CARAT_POSITION set, or else the caret goes at the end of a text input's value and at the start of a textarea or
+ * CARET_POSITION set, or else the caret goes at the end of a text input's value and at the start of a textarea or
  * editable element. Does nothing for an element that can't take focus (hidden, disabled, not focusable). Works while
  * the window is inactive: the element has the focus when the window is activated. A focused element that is hidden or
  * disabled loses the focus (a blur event). One that lost it to being disabled (itself or e.g. a <fieldset> around it)
@@ -365,7 +365,8 @@ extern "C" {
 /*Request that the location itself be removed from the document.
  */
 
-#define HIPE_OP_CARAT_POSITION 50
+#define HIPE_OP_CARAT_POSITION 50  //deprecated incorrect spelling
+#define HIPE_OP_CARET_POSITION 50  //correct spelling
 /*Sets the position of the text entry carat, or selects a range of text, in an input element such as a
  *<textarea> tag or an element with the contenteditable attribute.
  * arg[0] == character offset of the selection anchor (where the selection starts)
@@ -374,12 +375,13 @@ extern "C" {
  * arg[2] == "1" to scroll the selection into view (optional).
  * Offsets count characters (not bytes); negative offsets count from the end, -1 being after the
  * last character. Empty arguments leave the selection unchanged.
- * Also sent by the server in reply to HIPE_OP_GET_CARAT_POSITION, with arg[0] and arg[1] empty
+ * Also sent by the server in reply to HIPE_OP_GET_CARET_POSITION, with arg[0] and arg[1] empty
  * if the element contains neither the carat nor selected text (a plain carat is reported as e.g. 3,3).
  */
 
-#define HIPE_OP_GET_CARAT_POSITION 51
-/*Requests the sever to send the client a HIPE_OP_CARAT_POSITION instruction
+#define HIPE_OP_GET_CARAT_POSITION 51 //deprecated incorrect spelling
+#define HIPE_OP_GET_CARET_POSITION 51 //correct spelling
+/*Requests the sever to send the client a HIPE_OP_CARET_POSITION instruction
  *containing the *current* state of the input element.
  */
 
@@ -722,7 +724,7 @@ extern "C" {
 
 #define HIPE_OP_GET_RANGE_GEOMETRY 83
 /* Requests the on-screen rectangles of a range of text in the element given by location.
- * arg[0], arg[1] == start and end character offsets, in HIPE_OP_CARAT_POSITION's units (negative counts
+ * arg[0], arg[1] == start and end character offsets, in HIPE_OP_CARET_POSITION's units (negative counts
  * from the end). If arg[1] is empty, the range is a caret at arg[0]; if both are empty, the element's
  * current caret (the selection's focus). The server replies with HIPE_OP_RANGE_GEOMETRY.
  */

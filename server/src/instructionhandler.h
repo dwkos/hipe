@@ -65,7 +65,7 @@ void handle_SET_ICON        (Container*, hipe_instruction*, bool locationSpecifi
 void handle_SET_SRC         (Container*, hipe_instruction*, bool locationSpecified, QWebElement location);
 void handle_SET_STYLE_SRC   (Container*, hipe_instruction*, bool locationSpecified, QWebElement location);
 void handle_ADD_STYLE_RULE_SRC(Container*, hipe_instruction*, bool locationSpecified, QWebElement location);
-void handle_GET_CARAT_POSITION(Container*, hipe_instruction*, bool locationSpecified, QWebElement location);
+void handle_GET_CARET_POSITION(Container*, hipe_instruction*, bool locationSpecified, QWebElement location);
 void handle_HAS_FOCUS(Container*, hipe_instruction*, bool locationSpecified, QWebElement location);
 void handle_GET_AUDIOVIDEO_STATE(Container*, hipe_instruction*, bool locationSpecified, QWebElement location);
 
@@ -100,7 +100,7 @@ void handle_REMOVE_ATTRIBUTE (Container*, hipe_instruction*, bool locationSpecif
 void handle_GET_CONTENT      (Container*, hipe_instruction*, bool locationSpecified, QWebElement location, std::string arg[]);
 void handle_MEASURE_TEXT     (Container*, hipe_instruction*, bool locationSpecified, QWebElement location, std::string arg[]);
 void handle_GET_RANGE_GEOMETRY(Container*, hipe_instruction*, bool locationSpecified, QWebElement location, std::string arg[]);
-void handle_CARAT_POSITION   (Container*, hipe_instruction*, bool locationSpecified, QWebElement location, std::string arg[]);
+void handle_CARET_POSITION   (Container*, hipe_instruction*, bool locationSpecified, QWebElement location, std::string arg[]);
 void handle_FIND_TEXT        (Container*, hipe_instruction*, bool locationSpecified, QWebElement location, std::string arg[]);
 void handle_AUDIOVIDEO_STATE (Container*, hipe_instruction*, bool locationSpecified, QWebElement location, std::string arg[]);
 void handle_DIALOG           (Container*, hipe_instruction*, bool locationSpecified, QWebElement location, std::string arg[]);

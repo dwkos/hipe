@@ -103,7 +103,7 @@ void initInstructionMap() {
 
     handlerInfo[HIPE_OP_ADD_STYLE_RULE_SRC].ptrtype.noargs = handle_ADD_STYLE_RULE_SRC;
 
-    handlerInfo[HIPE_OP_GET_CARAT_POSITION].ptrtype.noargs = handle_GET_CARAT_POSITION;
+    handlerInfo[HIPE_OP_GET_CARET_POSITION].ptrtype.noargs = handle_GET_CARET_POSITION;
     handlerInfo[HIPE_OP_HAS_FOCUS].ptrtype.noargs = handle_HAS_FOCUS;
 
     handlerInfo[HIPE_OP_GET_AUDIOVIDEO_STATE].ptrtype.noargs = handle_GET_AUDIOVIDEO_STATE;
@@ -189,8 +189,8 @@ void initInstructionMap() {
     handlerInfo[HIPE_OP_GET_RANGE_GEOMETRY].ptrtype.withargs = handle_GET_RANGE_GEOMETRY;
     handlerInfo[HIPE_OP_GET_RANGE_GEOMETRY].numargs = 2;
 
-    handlerInfo[HIPE_OP_CARAT_POSITION].ptrtype.withargs = handle_CARAT_POSITION;
-    handlerInfo[HIPE_OP_CARAT_POSITION].numargs = 3;
+    handlerInfo[HIPE_OP_CARET_POSITION].ptrtype.withargs = handle_CARET_POSITION;
+    handlerInfo[HIPE_OP_CARET_POSITION].numargs = 3;
 
     handlerInfo[HIPE_OP_FIND_TEXT].ptrtype.withargs = handle_FIND_TEXT;
     handlerInfo[HIPE_OP_FIND_TEXT].numargs = 2;
@@ -585,7 +585,7 @@ void handle_ADD_STYLE_RULE_SRC(Container* c, hipe_instruction* instruction, bool
 }
 
 
-void handle_GET_CARAT_POSITION(Container* c, hipe_instruction* instruction, bool, QWebElement location) {
+void handle_GET_CARET_POSITION(Container* c, hipe_instruction* instruction, bool, QWebElement location) {
     std::string selStart, selEnd; //left empty if the element contains neither the carat nor selected text.
 
     int anchor, focus;
@@ -593,7 +593,7 @@ void handle_GET_CARAT_POSITION(Container* c, hipe_instruction* instruction, bool
         selStart = std::to_string(anchor);
         selEnd = std::to_string(focus);
     }
-    c->client->sendInstruction(HIPE_OP_CARAT_POSITION, instruction->requestor, 
+    c->client->sendInstruction(HIPE_OP_CARET_POSITION, instruction->requestor, 
             instruction->location, {selStart, selEnd});
 }
 
@@ -1293,11 +1293,11 @@ void handle_GET_RANGE_GEOMETRY(Container* c, hipe_instruction* instruction, bool
 }
 
 //REQUIRES 3 ARGS (arg[2] optional: "1" scrolls the selection into view)
-void handle_CARAT_POSITION(Container*, hipe_instruction*, bool, QWebElement location, std::string arg[]) {
+void handle_CARET_POSITION(Container*, hipe_instruction*, bool, QWebElement location, std::string arg[]) {
     //set the selection anchor/focus position...
     //(note, this instruction may also be sent from Hipe to indicate a current carat position)
     //arg[0] is the selection anchor; arg[1] the selection focus, if specified.
-    if(!arg[0].size()) return; //empty: GET_CARAT_POSITION's "not in this element" reply. Leave it alone.
+    if(!arg[0].size()) return; //empty: GET_CARET_POSITION's "not in this element" reply. Leave it alone.
     if(!arg[1].size()) arg[1] = arg[0]; //if unspecified, focus=anchor means cursor without selection.
     //Offsets are characters (code points); negative values count from the end, -1 being after the last
     //character. hipecore resolves and clamps them.

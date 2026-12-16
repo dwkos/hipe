@@ -297,12 +297,12 @@ static void undo(void) {
              (unsigned long long)pn[0], (unsigned long long)pn[1]);
     hipe_send_markup(s, ed, m, 0, pn, 2);
     hipe_send(s, HIPE_OP_SET_FOCUS, 0, ed, 0);
-    hipe_send(s, HIPE_OP_CARAT_POSITION, 0, ed, 2, "5", "12"); /* "\nsecond": merges e2 away */
+    hipe_send(s, HIPE_OP_CARET_POSITION, 0, ed, 2, "5", "12"); /* "\nsecond": merges e2 away */
     hipe_send(s, HIPE_OP_EDIT_ACTION, 0, 0, 2, "t", "");
     CHECK("undo: editing removed the numbered paragraph", byId(s, "e2") == 0);
     hipe_send(s, HIPE_OP_EDIT_ACTION, 0, 0, 1, "z");
     CHECK("undo: the paragraph returns with its number", byId(s, "e2") == pn[1]);
-    hipe_send(s, HIPE_OP_CARAT_POSITION, 0, ed, 2, "5", "12");
+    hipe_send(s, HIPE_OP_CARET_POSITION, 0, ed, 2, "5", "12");
     hipe_send(s, HIPE_OP_EDIT_ACTION, 0, 0, 2, "t", "");
     hipe_send(s, HIPE_OP_FREE_LOCATION, 0, pn[1], 0);
     hipe_loc reuse = hipe_reserve_location(s);

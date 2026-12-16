@@ -108,7 +108,7 @@ static int hasFocus(hipe_loc l) {
     snprintf(v, sizeof v, "%.*s", (int)last.arg_length[0], last.arg[0] ? last.arg[0] : "");
     return last.location == l && !strcmp(v, "1");
 }
-static void caret(hipe_loc l, const char* at) { hipe_send(s, HIPE_OP_CARAT_POSITION, 0, l, 2, at, at); }
+static void caret(hipe_loc l, const char* at) { hipe_send(s, HIPE_OP_CARET_POSITION, 0, l, 2, at, at); }
 static void geometry(hipe_loc l, int* x, int* y) {
     hipe_instruction_clear(&last);
     hipe_send(s, HIPE_OP_GET_GEOMETRY, 0, l, 0);
@@ -381,18 +381,18 @@ int main() {
         click(ce); key("End"); type("R");
         click(i2); type("s"); focus(ce); settle(100); type("T"); text(ce);
         CHECK("T19b contenteditable: typed R, typed in another input, SET_FOCUS back, typed T: caret restored", strstr(v, "RT") != NULL); reset();
-        /* textarea: caret set by CARAT_POSITION while unfocused, then SET_FOCUS */
+        /* textarea: caret set by CARET_POSITION while unfocused, then SET_FOCUS */
         focus(i1); settle(100); value(ta); char tv[sizeof v]; snprintf(tv, sizeof tv, "%s", v);
-        hipe_send(s, HIPE_OP_CARAT_POSITION, 0, ta, 2, "1", "1"); focus(ta); settle(100); type("C"); value(ta);
-        CHECK("T20 CARAT_POSITION then SET_FOCUS: typing at the set position", strlen(v) == strlen(tv) + 1 && v[1] == 'C'); reset();
+        hipe_send(s, HIPE_OP_CARET_POSITION, 0, ta, 2, "1", "1"); focus(ta); settle(100); type("C"); value(ta);
+        CHECK("T20 CARET_POSITION then SET_FOCUS: typing at the set position", strlen(v) == strlen(tv) + 1 && v[1] == 'C'); reset();
         hipe_loc fi = tag(0, "input", "fi", 0); attr(fi, "value", "abcdef"); focus(i1); settle(100);
-        hipe_send(s, HIPE_OP_CARAT_POSITION, 0, fi, 2, "2", "2"); focus(fi); settle(100); type("Q"); value(fi);
-        CHECK("T20b input never focused: CARAT_POSITION then SET_FOCUS types at the set position", !strcmp(v, "abQcdef")); reset();
+        hipe_send(s, HIPE_OP_CARET_POSITION, 0, fi, 2, "2", "2"); focus(fi); settle(100); type("Q"); value(fi);
+        CHECK("T20b input never focused: CARET_POSITION then SET_FOCUS types at the set position", !strcmp(v, "abQcdef")); reset();
     }
 
     /* ---- inactive window: deactivated by focusing the decoy, activated again without a click ---- */
     {
-        focus(i1); hipe_send(s, HIPE_OP_CARAT_POSITION, 0, i1, 2, "999", "999"); settle(100); reset();
+        focus(i1); hipe_send(s, HIPE_OP_CARET_POSITION, 0, i1, 2, "999", "999"); settle(100); reset();
         deactivate();
         CHECK("D1 window deactivated: the focused input gets a blur event", has("blur@i1"));
         reset();
