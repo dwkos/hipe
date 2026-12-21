@@ -770,6 +770,34 @@ extern "C" {
 /* Reply to HIPE_OP_HAS_FOCUS, with the same location and requestor. arg[0] == "1" if the element is focused, else "0".
  */
 
+#define HIPE_OP_REQUEST_FIFO 90
+/* Asks the server to make a FIFO for a file exchange (see HIPE_OP_FIFO_RESPONSE), owned by this connection. arg[0] ==
+ * a suffix for its name (e.g. ".pdf"), or empty: at most 32 bytes, no '/' and no control characters. The server
+ * replies with HIPE_OP_FIFO_RETURN, with the same requestor. The FIFO is in the server's FIFO folder ($HIPE_FIFO_DIR,
+ * else $XDG_RUNTIME_DIR, else /tmp, from the server's environment), named with 32 random hexadecimal digits and the
+ * suffix, with mode 0660. The server removes it on HIPE_OP_RELEASE_FIFO or when the connection ends. A connection may
+ * hold up to 256 at once. Only servers whose HIPE_OP_CONTAINER_GRANT arg[1] is at least 1 know this instruction
+ * (see HIPE_SERVER_FEATURES); hipe_request_fifo() checks that for you.
+ */
+
+#define HIPE_OP_FIFO_RETURN 91
+/* Reply to HIPE_OP_REQUEST_FIFO. arg[0] == the FIFO's absolute path, or empty if none was made; then arg[1] == the
+ * reason as a decimal errno value (EINVAL: bad suffix; EDQUOT: the connection holds the most FIFOs allowed; others
+ * from mkfifo()), and arg[2] == the reason as text.
+ */
+
+#define HIPE_OP_RELEASE_FIFO 92
+/* Tells the server that the client is done with a FIFO it made for this connection. arg[0] == its path, as given
+ * in HIPE_OP_FIFO_RETURN. The server removes it. Any other path is left alone and answered with
+ * HIPE_OP_SERVER_NOTICE.
+ */
+
+#define HIPE_SERVER_FEATURES "1"
+/* Sent by the server in arg[1] of HIPE_OP_CONTAINER_GRANT: a number that grows as the server learns instructions a
+ * client may need to check for. Servers from before it was defined send "0".
+ * 1: HIPE_OP_REQUEST_FIFO, HIPE_OP_FIFO_RETURN and HIPE_OP_RELEASE_FIFO.
+ */
+
 #define HIPE_PROTOCOL_VERSION "3"
 /* Sent by the client library in arg[3] of HIPE_OP_REQUEST_CONTAINER. The server refuses a missing or older version.
  */

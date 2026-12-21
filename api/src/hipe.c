@@ -36,14 +36,6 @@
 #include <sys/inotify.h>
 #include <poll.h>
 #include <time.h>
-#include <fcntl.h>
-#include <sys/stat.h>
-#if defined(__has_include)
-#if __has_include(<sys/random.h>)
-#include <sys/random.h>
-#define HIPE_HAVE_GETRANDOM 1
-#endif
-#endif
 
 #define READ_BUFFER_SIZE 65536
 /* Defines the size (in bytes) of the read buffer into which instruction data is
@@ -103,6 +95,7 @@ struct _hipe_session { /*all session-specific state variables go here!*/
 
     hipe_loc_pool locations; /*this session's location numbers. Guarded by send_lock.*/
     char lastError[256]; /*the server's reason for the last fatal error, or empty.*/
+    int serverFeatures; /*HIPE_SERVER_FEATURES as the server stated it in HIPE_OP_CONTAINER_GRANT (0 for older servers)*/
 };
 
 static __thread hipe_loc newestLocation = 0; /*the number this thread's last APPEND_TAG or INSERT_TAG allocated*/
@@ -123,6 +116,7 @@ void hipe_session_init(struct _hipe_session* obj) {
     obj->sendLength = obj->sendCapacity = 0;
     obj->oldestInstruction = 0;
     obj->newestInstruction = 0;
+    obj->serverFeatures = 0;
     hipe_loc_pool_init(&obj->locations);
     obj->lastError[0] = '\0';
 }
@@ -366,6 +360,10 @@ hipe_session hipe_open_session(const char* host_key, const char* socket_path, co
             return 0; /*null pointer*/
         } else {
             //fprintf(stderr, "Hipe: Container request granted!\n"); /*uncomment for extra verbosity*/
+            char features[12] = "";
+            if(incoming.arg[1] && incoming.arg_length[1] < sizeof features)
+                memcpy(features, incoming.arg[1], incoming.arg_length[1]), features[incoming.arg_length[1]] = '\0';
+            session->serverFeatures = atoi(features);
         }
         hipe_instruction_clear(&incoming);
 
@@ -762,81 +760,53 @@ int hipe_queued_instructions(hipe_session session) {
 }
 
 
-#define HIPE_FIFO_NAME_ATTEMPTS 8
-/*hipe_make_fifo() tries this many random names before giving up with EEXIST. With 128 random bits a
- *collision should never happen, so running out means something is wrong (e.g. no randomness).*/
-
-static int fill_random(unsigned char* buf, size_t length) {
-    /*fills buf with random bytes from getrandom(), or /dev/urandom where that's unavailable. 0 or -1.*/
-    size_t got = 0;
-#ifdef HIPE_HAVE_GETRANDOM
-    while(got < length) {
-        ssize_t n = getrandom(buf + got, length - got, 0);
-        if(n > 0) got += n;
-        else if(n < 0 && errno == EINTR) continue;
-        else if(n < 0 && errno == ENOSYS) break; /*kernel without getrandom: use /dev/urandom*/
-        else return -1;
-    }
-    if(got == length) return 0;
-#endif
-    int fd = open("/dev/urandom", O_RDONLY | O_CLOEXEC);
-    if(fd < 0) return -1;
-    while(got < length) {
-        ssize_t n = read(fd, buf + got, length - got);
-        if(n > 0) got += n;
-        else if(n < 0 && errno == EINTR) continue;
-        else { int e = n < 0 ? errno : EIO; close(fd); errno = e; return -1; }
-    }
-    close(fd);
-    return 0;
-}
 
 int hipe_make_fifo(const char* suffix, char* path_out, size_t path_size) {
+    return hipe_fifo_create(hipe_fifo_dir(), suffix, path_out, path_size);
+}
+
+
+int hipe_request_fifo(hipe_session session, const char* suffix, char* path_out, size_t path_size) {
     if(!path_out || !path_size) { errno = EINVAL; return -1; }
     path_out[0] = '\0';
     if(!suffix) suffix = "";
-    if(strchr(suffix, '/')) { errno = EINVAL; return -1; } /*the FIFO must be in the folder itself*/
+    if(!hipe_fifo_suffix_ok(suffix)) { errno = EINVAL; return -1; }
+    if(!session || session->connection_fd < 0) { errno = ENOTCONN; return -1; }
+    if(session->serverFeatures < 1) { errno = ENOSYS; return -1; } /*a server without HIPE_OP_REQUEST_FIFO*/
 
-    const char* dir = getenv("HIPE_FIFO_DIR");
-    if(!dir || !dir[0]) dir = getenv("XDG_RUNTIME_DIR");
-    if(!dir || !dir[0]) dir = "/tmp";
-    size_t dirLength = strlen(dir);
-    while(dirLength > 1 && dir[dirLength-1] == '/') dirLength--; /*"/run/x/" is "/run/x"*/
-    int slash = !(dirLength == 1 && dir[0] == '/');
-    size_t needed = dirLength + slash + 32 + strlen(suffix) + 1;
-    if(needed > path_size) { errno = ENAMETOOLONG; return -1; }
+    if(hipe_send(session, HIPE_OP_REQUEST_FIFO, 0, 0, 1, suffix) < 0) { errno = ENOTCONN; return -1; }
+    hipe_instruction reply;
+    hipe_instruction_init(&reply);
+    if(hipe_await_instruction(session, &reply, HIPE_OP_FIFO_RETURN) <= 0) { errno = ENOTCONN; return -1; }
 
-    for(int attempt = 0; attempt < HIPE_FIFO_NAME_ATTEMPTS; attempt++) {
-        unsigned char bits[16];
-        if(fill_random(bits, sizeof bits) < 0) return -1;
-        char* p = path_out;
-        memcpy(p, dir, dirLength); p += dirLength;
-        if(slash) *p++ = '/';
-        for(int i = 0; i < 16; i++) p += sprintf(p, "%02x", bits[i]);
-        strcpy(p, suffix);
-
-        if(mkfifo(path_out, 0660) < 0) {
-            if(errno == EEXIST) continue; /*never remove what's there: try another name*/
-            int e = errno; path_out[0] = '\0'; errno = e; return -1;
+    int result = 0;
+    if(!reply.arg_length[0]) { /*refused: arg[1] is the errno value*/
+        char number[12] = "";
+        if(reply.arg_length[1] < sizeof number) memcpy(number, reply.arg[1], reply.arg_length[1]), number[reply.arg_length[1]] = '\0';
+        errno = atoi(number) > 0 ? atoi(number) : EIO;
+        result = -1;
+    } else if(reply.arg_length[0] >= path_size) { /*made, but too long for path_out: give it back*/
+        char* path = (char*) malloc(reply.arg_length[0] + 1);
+        if(path) {
+            memcpy(path, reply.arg[0], reply.arg_length[0]);
+            path[reply.arg_length[0]] = '\0';
+            hipe_send(session, HIPE_OP_RELEASE_FIFO, 0, 0, 1, path);
+            free(path);
         }
-        /*mkfifo's mode is narrowed by the umask: set 0660 itself. Through a descriptor, so it is
-         *this FIFO that gets the mode even if the name were swapped for something else meanwhile.
-         *(A non-blocking read open of a FIFO succeeds without a writer, and wakes nobody.)*/
-        int fd = open(path_out, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC);
-        struct stat st;
-        int e = 0;
-        if(fd < 0) e = errno;
-        else if(fstat(fd, &st) < 0) e = errno;
-        else if(!S_ISFIFO(st.st_mode) || st.st_uid != geteuid()) e = EEXIST; /*not the one made here*/
-        else if(fchmod(fd, 0660) < 0) e = errno;
-        if(fd >= 0) close(fd);
-        if(!e) return 0;
-        if(fd >= 0 && e != EEXIST) unlink(path_out); /*ours, but unusable*/
-        path_out[0] = '\0';
-        errno = e;
-        return -1;
+        errno = ENAMETOOLONG;
+        result = -1;
+    } else {
+        memcpy(path_out, reply.arg[0], reply.arg_length[0]);
+        path_out[reply.arg_length[0]] = '\0';
     }
-    path_out[0] = '\0';
-    errno = EEXIST;
-    return -1;
+    hipe_instruction_clear(&reply);
+    return result;
 }
+
+int hipe_release_fifo(hipe_session session, const char* path) {
+    if(!path || !path[0]) { errno = EINVAL; return -1; }
+    if(!session || session->connection_fd < 0) { errno = ENOTCONN; return -1; }
+    if(session->serverFeatures < 1) { errno = ENOSYS; return -1; }
+    return hipe_send(session, HIPE_OP_RELEASE_FIFO, 0, 0, 1, path) < 0 ? -1 : 0;
+}
+

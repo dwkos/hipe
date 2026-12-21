@@ -49,6 +49,7 @@ class session;
 
 inline std::string make_fifo(const std::string& suffix = "") {
     //see hipe_make_fifo() in hipe.h. Returns the FIFO's path, or "" with errno set.
+    //(For a FIFO the server makes, see session::requestFifo().)
     char path[4096];
     return hipe_make_fifo(suffix.c_str(), path, sizeof path) == 0 ? std::string(path) : std::string();
 }
@@ -130,6 +131,8 @@ class session : public loc {
         int queuedInstructions() const; //see hipe_queued_instructions() in hipe.h.
         void setBuffered(bool buffered); //see hipe_set_buffered() in hipe.h.
         int flush(); //see hipe_flush() in hipe.h.
+        std::string requestFifo(const std::string& suffix = ""); //see hipe_request_fifo(): the path, or "" with errno set.
+        int releaseFifo(const std::string& path); //see hipe_release_fifo() in hipe.h.
 
         friend class loc;
 };
@@ -194,6 +197,15 @@ inline void session::setBuffered(bool buffered) {
 
 inline int session::flush() {
     return hipe_flush(hipeSession);
+}
+
+inline std::string session::requestFifo(const std::string& suffix) {
+    char path[4096];
+    return hipe_request_fifo(hipeSession, suffix.c_str(), path, sizeof path) == 0 ? std::string(path) : std::string();
+}
+
+inline int session::releaseFifo(const std::string& path) {
+    return hipe_release_fifo(hipeSession, path.c_str());
 }
 
 

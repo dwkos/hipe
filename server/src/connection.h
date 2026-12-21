@@ -39,6 +39,8 @@
 #include <QObject>
 #include <queue>
 #include <map>
+#include <set>
+#include <string>
 #include <tuple>
 #include <utility>
 #include "common.h"
@@ -88,6 +90,11 @@ private:
     //where we put characters that have been read in over the connection.
 
     instruction_decoder currentInstruction;
+
+    std::set<std::string> fifos; //FIFOs made for this client (HIPE_OP_REQUEST_FIFO), removed when it ends.
+    static const size_t MAX_FIFOS = 256; //most it may hold at once.
+    void requestFifo(const hipe_instruction& instruction);
+    void releaseFifo(const std::string& path);
 
     void runInstruction(hipe_instruction* instruction);
     //deals with a completed instruction -- sends it to wherever it's needed.

@@ -25,6 +25,7 @@
 #include <sys/socket.h>
 #include <unistd.h>
 #include <errno.h>
+#include <string.h>
 
 #include <iostream>
 
@@ -73,6 +74,7 @@ Connection::~Connection()
 //When connections are serviced, disconnected instances are cleaned up and unmapped in that thread.
 {
     disconnect(); //mark as disconnected if not already done.
+    for(const std::string& path : fifos) unlink(path.c_str()); //the client's FIFOs end with it, however it ended.
     instruction_decoder_clear(&currentInstruction);
     delete container;
 }
@@ -165,8 +167,12 @@ void Connection::runInstruction(hipe_instruction* instruction)
                     instruction->arg_length[0]), std::string(instruction->arg[1],
                     instruction->arg_length[1]), this->clientPID, themeIndex, this);
         //send the result of the container request (arg1 represents approved/denied)
-        sendInstruction(HIPE_OP_CONTAINER_GRANT, 0,0, {(container ? "1":"0"),"0"}); 
+        sendInstruction(HIPE_OP_CONTAINER_GRANT, 0,0, {(container ? "1":"0"), HIPE_SERVER_FEATURES});
         //new client awaits this confirmation that its key has been approved.
+    } else if(container && instruction->opcode == HIPE_OP_REQUEST_FIFO) {
+        requestFifo(*instruction);
+    } else if(container && instruction->opcode == HIPE_OP_RELEASE_FIFO) {
+        releaseFifo(std::string(instruction->arg[0], instruction->arg_length[0]));
     } else if(container) { //allow other instructions only if a container request has already been granted.
         //send the instruction to the container.
         container->receiveInstruction(*instruction);
@@ -321,5 +327,40 @@ bool Connection::flushPendingCoalescedEvents() {
         sendInstruction(HIPE_OP_EVENT, entry.second.requestor, location, {eventName, entry.second.eventDetails});
     }
     return true;
+}
+
+
+void Connection::requestFifo(const hipe_instruction& instruction) {
+    std::string suffix(instruction.arg[0], instruction.arg_length[0]);
+    std::string reason;
+    int error = 0;
+    char path[4096];
+    if(suffix.size() != strlen(suffix.c_str()) || !hipe_fifo_suffix_ok(suffix.c_str())) {
+        error = EINVAL;
+        reason = "the suffix may have at most " + std::to_string(HIPE_FIFO_SUFFIX_MAX)
+                 + " bytes, and no '/' or control characters";
+    } else if(fifos.size() >= MAX_FIFOS) {
+        error = EDQUOT;
+        reason = "this application already holds " + std::to_string(MAX_FIFOS) + " FIFOs: release some first";
+    } else if(hipe_fifo_create(hipe_fifo_dir(), suffix.c_str(), path, sizeof path) < 0) {
+        error = errno;
+        reason = std::string("couldn't make a FIFO in ") + hipe_fifo_dir() + ": " + strerror(error);
+    }
+    if(error) {
+        sendInstruction(HIPE_OP_FIFO_RETURN, instruction.requestor, 0, {"", std::to_string(error), reason});
+        return;
+    }
+    fifos.insert(path);
+    sendInstruction(HIPE_OP_FIFO_RETURN, instruction.requestor, 0, {path});
+}
+
+void Connection::releaseFifo(const std::string& path) {
+    auto it = fifos.find(path);
+    if(it == fifos.end()) {
+        container->notice("HIPE_OP_RELEASE_FIFO: not a FIFO the server made for this application: " + path);
+        return;
+    }
+    unlink(path.c_str());
+    fifos.erase(it);
 }
 

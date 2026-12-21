@@ -132,14 +132,28 @@ const char* hipe_last_error(hipe_session session);
 /* The server's reason for the last fatal error in session (after which the session is disconnected), or "" if none.
  * With session == 0: the reason this thread's last hipe_open_session() was refused, or "". */
 
+int hipe_request_fifo(hipe_session session, const char* suffix, char* path_out, size_t path_size);
+/* Asks the server to make a FIFO for a file exchange (HIPE_OP_FIFO_RESPONSE), and waits for its answer. The FIFO is
+ * in the server's FIFO folder, named with 32 random hexadecimal digits followed by suffix (e.g. ".pdf"; NULL or ""
+ * for none; at most 32 bytes, with no '/' or control characters), with mode 0660. Writes its path to path_out, which
+ * holds path_size bytes including the terminating '\0', and returns 0. Returns -1 with errno set if it fails:
+ * ENOSYS if the server is older and can't make FIFOs (use hipe_make_fifo() instead), EINVAL for a bad suffix,
+ * EDQUOT if this session already holds the most FIFOs allowed (256), ENAMETOOLONG if the path doesn't fit
+ * path_size, ENOTCONN if the session is disconnected, otherwise mkfifo()'s reason in the server.
+ * The server removes the FIFO when hipe_release_fifo() is called or the session ends. Don't unlink() it yourself.
+ * Like hipe_await_instruction(), don't call it while another thread retrieves instructions from the session. */
+
+int hipe_release_fifo(hipe_session session, const char* path);
+/* Tells the server that the exchange using a FIFO from hipe_request_fifo() is over, and the server removes it.
+ * Returns 0, or -1 with errno set (ENOSYS, EINVAL, ENOTCONN). A path the server didn't make for this session is
+ * left alone, and the server reports it with HIPE_OP_SERVER_NOTICE. */
+
 int hipe_make_fifo(const char* suffix, char* path_out, size_t path_size);
-/* Creates a FIFO for a file exchange (HIPE_OP_FIFO_RESPONSE), with a name that can't be guessed, in the folder
- * named by the environment variable HIPE_FIFO_DIR, or else XDG_RUNTIME_DIR, or else /tmp. The name is 32 random
- * hexadecimal digits followed by suffix (e.g. ".pdf"; NULL or "" for none, and it may not contain '/'). The FIFO's
- * mode is 0660 whatever the umask. Writes the FIFO's path to path_out, which holds path_size bytes including the
- * terminating '\0', and returns 0. Returns -1 with errno set if it fails: ENAMETOOLONG if the path doesn't fit
- * path_size, EINVAL for a bad suffix, otherwise mkfifo()'s reason. Existing files are never removed. Removing the
- * FIFO with unlink() when the exchange ends is up to the caller. */
+/* Makes a FIFO for a file exchange in this process, for an application that manages its own FIFOs (where the
+ * server can't make them: hipe_request_fifo() fails with ENOSYS). The folder is named by the environment variable
+ * HIPE_FIFO_DIR, or else XDG_RUNTIME_DIR, or else /tmp. The name, suffix, mode and return values are as for
+ * hipe_request_fifo(), except: no ENOSYS, EDQUOT or ENOTCONN, and EEXIST if no unused name was found. Existing files
+ * are never removed. Remove the FIFO with unlink() when the exchange is over. */
 
 
 #endif
