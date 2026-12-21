@@ -586,7 +586,7 @@ void handle_ADD_STYLE_RULE_SRC(Container* c, hipe_instruction* instruction, bool
 
 
 void handle_GET_CARET_POSITION(Container* c, hipe_instruction* instruction, bool, QWebElement location) {
-    std::string selStart, selEnd; //left empty if the element contains neither the carat nor selected text.
+    std::string selStart, selEnd; //left empty if the element contains neither the caret nor selected text.
 
     int anchor, focus;
     if(location.getSelectionRange(&anchor, &focus)) {
@@ -1295,7 +1295,7 @@ void handle_GET_RANGE_GEOMETRY(Container* c, hipe_instruction* instruction, bool
 //REQUIRES 3 ARGS (arg[2] optional: "1" scrolls the selection into view)
 void handle_CARET_POSITION(Container*, hipe_instruction*, bool, QWebElement location, std::string arg[]) {
     //set the selection anchor/focus position...
-    //(note, this instruction may also be sent from Hipe to indicate a current carat position)
+    //(note, this instruction may also be sent from Hipe to indicate a current caret position)
     //arg[0] is the selection anchor; arg[1] the selection focus, if specified.
     if(!arg[0].size()) return; //empty: GET_CARET_POSITION's "not in this element" reply. Leave it alone.
     if(!arg[1].size()) arg[1] = arg[0]; //if unspecified, focus=anchor means cursor without selection.

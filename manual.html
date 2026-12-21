@@ -281,7 +281,7 @@ td:first-child tt {
 <li><a href="#documentation-hipe-api-hipe-op-canvas-query">HIPE_OP_CANVAS_QUERY</a></li>
 <li><a href="#documentation-hipe-api-hipe-op-canvas-query-return">HIPE_OP_CANVAS_QUERY_RETURN</a></li>
 <li><a href="#documentation-hipe-api-hipe-op-canvas-set-property">HIPE_OP_CANVAS_SET_PROPERTY</a></li>
-<li><a href="#documentation-hipe-api-hipe-op-carat-position">HIPE_OP_CARET_POSITION</a></li>
+<li><a href="#documentation-hipe-api-hipe-op-caret-position">HIPE_OP_CARET_POSITION</a></li>
 <li><a href="#documentation-hipe-api-hipe-op-clear">HIPE_OP_CLEAR</a></li>
 <li><a href="#documentation-hipe-api-hipe-op-container-grant">HIPE_OP_CONTAINER_GRANT</a></li>
 <li><a href="#documentation-hipe-api-hipe-op-content-return">HIPE_OP_CONTENT_RETURN</a></li>
@@ -314,7 +314,7 @@ td:first-child tt {
 <li><a href="#documentation-hipe-api-hipe-op-get-attribute">HIPE_OP_GET_ATTRIBUTE</a></li>
 <li><a href="#documentation-hipe-api-hipe-op-get-audiovideo-state">HIPE_OP_GET_AUDIOVIDEO_STATE</a></li>
 <li><a href="#documentation-hipe-api-hipe-op-get-by-id">HIPE_OP_GET_BY_ID</a></li>
-<li><a href="#documentation-hipe-api-hipe-op-get-carat-position">HIPE_OP_GET_CARET_POSITION</a></li>
+<li><a href="#documentation-hipe-api-hipe-op-get-caret-position">HIPE_OP_GET_CARET_POSITION</a></li>
 <li><a href="#documentation-hipe-api-hipe-op-get-content">HIPE_OP_GET_CONTENT</a></li>
 <li><a href="#documentation-hipe-api-hipe-op-get-first-child">HIPE_OP_GET_FIRST_CHILD</a></li>
 <li><a href="#documentation-hipe-api-hipe-op-get-frame-key">HIPE_OP_GET_FRAME_KEY</a></li>
@@ -696,8 +696,8 @@ its terminal, to be given to applications by hand.</p>
 <tr><th>Option</th><th>Effect</th></tr>
 <tr><td><tt>--fill</tt></td><td>Top-level frames fill the entire screen. Use it when there's no window
 manager.</td></tr>
-<tr><td><tt>--css</tt> &langle;paths&rangle;</td><td>Default stylesheets for all applications (see
-below).</td></tr>
+<tr><td><tt>--css</tt> &langle;paths&rangle;</td><td>Default stylesheets for all applications, in place of
+the ones listed in <tt>/etc/hipe/themes</tt> (see below).</td></tr>
 <tr><td><tt>--socket</tt> &langle;file path&rangle;</td><td>Create the socket at this path.</td></tr>
 <tr><td><tt>--keyfile</tt> &langle;file path&rangle;</td><td>Create the top-level key-file at this
 path.</td></tr>
@@ -715,6 +715,21 @@ available.</td></tr>
 <p><tt>--css</tt> takes one or more CSS files, separated by colons, which are read when <tt>hiped</tt>
 starts and applied to every application as default style rules. Use full paths rather than <tt>~</tt>,
 which the shell might not expand when several files are listed.</p>
+
+<p>Without <tt>--css</tt>, <tt>hiped</tt> loads the stylesheets listed in <tt>/etc/hipe/themes</tt>, if
+that file exists:</p>
+
+<table>
+<tr><th>Line</th><th>Meaning</th></tr>
+<tr><td><tt>primal.css</tt></td><td>A stylesheet in <tt>/etc/hipe</tt>.</td></tr>
+<tr><td><tt>/usr/local/share/mytheme.css</tt></td><td>A stylesheet elsewhere: any line containing a
+<tt>/</tt> is a path.</td></tr>
+<tr><td><tt># ...</tt>, or a blank line</td><td>Ignored.</td></tr>
+</table>
+
+<p>The stylesheets are numbered in the order they're listed, as with <tt>--css</tt>. If any of them can't
+be read, <tt>hiped</tt> doesn't start. To run with no stylesheets when the file exists, use
+<tt>--css /dev/null</tt>.</p>
 
 <p>Applications use the first stylesheet (index <tt>1</tt>) by default. Setting <tt>HIPE_THEME</tt> in an
 application's environment selects another one by its index, counting from 1, or <tt>0</tt> for no default
@@ -2375,18 +2390,18 @@ HTML Canvas 2D Context specification (e.g. <tt>"fillStyle"</tt>, <tt>"strokeStyl
 <p>Note that <tt>setLineDash</tt> is a method in the Canvas 2D specification, not a property &mdash; set it
 via <tt>HIPE_OP_CANVAS_ACTION</tt> instead, described on that instruction's reference page.</p>
 </div>
-<h3 id="documentation-hipe-api-hipe-op-carat-position" class="unrollheading unrollheading2">HIPE_OP_CARET_POSITION</h3>
+<h3 id="documentation-hipe-api-hipe-op-caret-position" class="unrollheading unrollheading2">HIPE_OP_CARET_POSITION</h3>
 <div class="unrollsection unrollsection2">
 <h1>Instruction set reference</h1>
 
 <h2><tt>HIPE_OP_CARET_POSITION</tt></h2>
 
-<p>This instruction relates to the current position of the text entry carat (cursor position, or range of selected text) in an input element such as a <tt>textarea</tt> tag, or in an element with the <tt>contenteditable</tt> attribute.</p>
+<p>This instruction relates to the current position of the text entry caret (cursor position, or range of selected text) in an input element such as a <tt>textarea</tt> tag, or in an element with the <tt>contenteditable</tt> attribute.</p>
 
 <p>The instruction may be sent to the server in order to move the text cursor position or select a range of text. It can also be received from the server in response to a <tt>HIPE_OP_GET_CARET_POSITION</tt> instruction, to get the current text entry and/or selection position.</p>
 
 <ul>
-    <li><tt>location</tt>: The element for which to set the text entry carat position.
+    <li><tt>location</tt>: The element for which to set the text entry caret position.
     </li>
     <li><tt>arg[0]</tt>: Character offset of the selection's anchor: the point where the selection starts.
     </li>
@@ -2409,7 +2424,7 @@ via <tt>HIPE_OP_CANVAS_ACTION</tt> instead, described on that instruction's refe
 
 <p>If <tt>arg[0]</tt> is empty, the instruction is ignored. <tt>HIPE_OP_GET_CARET_POSITION</tt> replies with empty arguments when the element contains neither the cursor nor selected text, so sending back what it returned never moves the selection. Arguments that aren't whole numbers are also ignored.</p>
 
-<p>Setting the carat in an element with the <tt>contenteditable</tt> attribute also gives that element keyboard focus.</p>
+<p>Setting the caret in an element with the <tt>contenteditable</tt> attribute also gives that element keyboard focus.</p>
 
 <p>Some positions can't hold a cursor, and the display engine moves the cursor to the nearest one that can. For example, in a <tt>contenteditable</tt> element whose text ends with a line break, the position after that final line break has no line to appear on, so the cursor is placed before it. Similarly, a character that the user sees as one symbol may be made of several code points (such as some flags, or a letter with a separately encoded accent), and the cursor can't be placed between them.</p>
 </div>
@@ -4319,7 +4334,7 @@ of the requested element.
 
 
 </div>
-<h3 id="documentation-hipe-api-hipe-op-get-carat-position" class="unrollheading unrollheading2">HIPE_OP_GET_CARET_POSITION</h3>
+<h3 id="documentation-hipe-api-hipe-op-get-caret-position" class="unrollheading unrollheading2">HIPE_OP_GET_CARET_POSITION</h3>
 <div class="unrollsection unrollsection2">
 <h1>Instruction set reference</h1>
 

@@ -367,16 +367,16 @@ extern "C" {
 
 #define HIPE_OP_CARET_POSITION 50
 #define HIPE_OP_CARAT_POSITION HIPE_OP_CARET_POSITION  //deprecated incorrect spelling
-/*Sets the position of the text entry carat, or selects a range of text, in an input element such as a
+/*Sets the position of the text entry caret, or selects a range of text, in an input element such as a
  *<textarea> tag or an element with the contenteditable attribute.
  * arg[0] == character offset of the selection anchor (where the selection starts)
- * arg[1] == character offset of the selection focus (where the carat is), or same as arg[0]
+ * arg[1] == character offset of the selection focus (where the caret is), or same as arg[0]
  * if text is not selected. A focus before the anchor makes a backward selection.
  * arg[2] == "1" to scroll the selection into view (optional).
  * Offsets count characters (not bytes); negative offsets count from the end, -1 being after the
  * last character. Empty arguments leave the selection unchanged.
  * Also sent by the server in reply to HIPE_OP_GET_CARET_POSITION, with arg[0] and arg[1] empty
- * if the element contains neither the carat nor selected text (a plain carat is reported as e.g. 3,3).
+ * if the element contains neither the caret nor selected text (a plain caret is reported as e.g. 3,3).
  */
 
 #define HIPE_OP_GET_CARET_POSITION 51
