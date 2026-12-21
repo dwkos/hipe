@@ -36,6 +36,14 @@
 #include <sys/inotify.h>
 #include <poll.h>
 #include <time.h>
+#include <fcntl.h>
+#include <sys/stat.h>
+#if defined(__has_include)
+#if __has_include(<sys/random.h>)
+#include <sys/random.h>
+#define HIPE_HAVE_GETRANDOM 1
+#endif
+#endif
 
 #define READ_BUFFER_SIZE 65536
 /* Defines the size (in bytes) of the read buffer into which instruction data is
@@ -754,3 +762,81 @@ int hipe_queued_instructions(hipe_session session) {
 }
 
 
+#define HIPE_FIFO_NAME_ATTEMPTS 8
+/*hipe_make_fifo() tries this many random names before giving up with EEXIST. With 128 random bits a
+ *collision should never happen, so running out means something is wrong (e.g. no randomness).*/
+
+static int fill_random(unsigned char* buf, size_t length) {
+    /*fills buf with random bytes from getrandom(), or /dev/urandom where that's unavailable. 0 or -1.*/
+    size_t got = 0;
+#ifdef HIPE_HAVE_GETRANDOM
+    while(got < length) {
+        ssize_t n = getrandom(buf + got, length - got, 0);
+        if(n > 0) got += n;
+        else if(n < 0 && errno == EINTR) continue;
+        else if(n < 0 && errno == ENOSYS) break; /*kernel without getrandom: use /dev/urandom*/
+        else return -1;
+    }
+    if(got == length) return 0;
+#endif
+    int fd = open("/dev/urandom", O_RDONLY | O_CLOEXEC);
+    if(fd < 0) return -1;
+    while(got < length) {
+        ssize_t n = read(fd, buf + got, length - got);
+        if(n > 0) got += n;
+        else if(n < 0 && errno == EINTR) continue;
+        else { int e = n < 0 ? errno : EIO; close(fd); errno = e; return -1; }
+    }
+    close(fd);
+    return 0;
+}
+
+int hipe_make_fifo(const char* suffix, char* path_out, size_t path_size) {
+    if(!path_out || !path_size) { errno = EINVAL; return -1; }
+    path_out[0] = '\0';
+    if(!suffix) suffix = "";
+    if(strchr(suffix, '/')) { errno = EINVAL; return -1; } /*the FIFO must be in the folder itself*/
+
+    const char* dir = getenv("HIPE_FIFO_DIR");
+    if(!dir || !dir[0]) dir = getenv("XDG_RUNTIME_DIR");
+    if(!dir || !dir[0]) dir = "/tmp";
+    size_t dirLength = strlen(dir);
+    while(dirLength > 1 && dir[dirLength-1] == '/') dirLength--; /*"/run/x/" is "/run/x"*/
+    int slash = !(dirLength == 1 && dir[0] == '/');
+    size_t needed = dirLength + slash + 32 + strlen(suffix) + 1;
+    if(needed > path_size) { errno = ENAMETOOLONG; return -1; }
+
+    for(int attempt = 0; attempt < HIPE_FIFO_NAME_ATTEMPTS; attempt++) {
+        unsigned char bits[16];
+        if(fill_random(bits, sizeof bits) < 0) return -1;
+        char* p = path_out;
+        memcpy(p, dir, dirLength); p += dirLength;
+        if(slash) *p++ = '/';
+        for(int i = 0; i < 16; i++) p += sprintf(p, "%02x", bits[i]);
+        strcpy(p, suffix);
+
+        if(mkfifo(path_out, 0660) < 0) {
+            if(errno == EEXIST) continue; /*never remove what's there: try another name*/
+            int e = errno; path_out[0] = '\0'; errno = e; return -1;
+        }
+        /*mkfifo's mode is narrowed by the umask: set 0660 itself. Through a descriptor, so it is
+         *this FIFO that gets the mode even if the name were swapped for something else meanwhile.
+         *(A non-blocking read open of a FIFO succeeds without a writer, and wakes nobody.)*/
+        int fd = open(path_out, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC);
+        struct stat st;
+        int e = 0;
+        if(fd < 0) e = errno;
+        else if(fstat(fd, &st) < 0) e = errno;
+        else if(!S_ISFIFO(st.st_mode) || st.st_uid != geteuid()) e = EEXIST; /*not the one made here*/
+        else if(fchmod(fd, 0660) < 0) e = errno;
+        if(fd >= 0) close(fd);
+        if(!e) return 0;
+        if(fd >= 0 && e != EEXIST) unlink(path_out); /*ours, but unusable*/
+        path_out[0] = '\0';
+        errno = e;
+        return -1;
+    }
+    path_out[0] = '\0';
+    errno = EEXIST;
+    return -1;
+}

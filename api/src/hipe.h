@@ -131,7 +131,16 @@ int hipe_send_markup(hipe_session session, hipe_loc where, const char* markup, i
 const char* hipe_last_error(hipe_session session);
 /* The server's reason for the last fatal error in session (after which the session is disconnected), or "" if none.
  * With session == 0: the reason this thread's last hipe_open_session() was refused, or "". */
- 
+
+int hipe_make_fifo(const char* suffix, char* path_out, size_t path_size);
+/* Creates a FIFO for a file exchange (HIPE_OP_FIFO_RESPONSE), with a name that can't be guessed, in the folder
+ * named by the environment variable HIPE_FIFO_DIR, or else XDG_RUNTIME_DIR, or else /tmp. The name is 32 random
+ * hexadecimal digits followed by suffix (e.g. ".pdf"; NULL or "" for none, and it may not contain '/'). The FIFO's
+ * mode is 0660 whatever the umask. Writes the FIFO's path to path_out, which holds path_size bytes including the
+ * terminating '\0', and returns 0. Returns -1 with errno set if it fails: ENAMETOOLONG if the path doesn't fit
+ * path_size, EINVAL for a bad suffix, otherwise mkfifo()'s reason. Existing files are never removed. Removing the
+ * FIFO with unlink() when the exchange ends is up to the caller. */
+
 
 #endif
 

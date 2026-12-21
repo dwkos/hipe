@@ -47,6 +47,12 @@ namespace hipe {
 
 class session;
 
+inline std::string make_fifo(const std::string& suffix = "") {
+    //see hipe_make_fifo() in hipe.h. Returns the FIFO's path, or "" with errno set.
+    char path[4096];
+    return hipe_make_fifo(suffix.c_str(), path, sizeof path) == 0 ? std::string(path) : std::string();
+}
+
 class loc {
 ///Provides an interface to managed hipe_loc objects.
 
