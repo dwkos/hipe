@@ -761,11 +761,6 @@ int hipe_queued_instructions(hipe_session session) {
 
 
 
-int hipe_make_fifo(const char* suffix, char* path_out, size_t path_size) {
-    return hipe_fifo_create(hipe_fifo_dir(), suffix, path_out, path_size);
-}
-
-
 int hipe_request_fifo(hipe_session session, const char* suffix, char* path_out, size_t path_size) {
     if(!path_out || !path_size) { errno = EINVAL; return -1; }
     path_out[0] = '\0';

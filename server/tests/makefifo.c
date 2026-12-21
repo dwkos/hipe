@@ -1,10 +1,12 @@
-/* Tests hipe_make_fifo(): folder choice, name, mode under a narrow umask, suffix, short buffer, retry on an
- * existing name, and the /dev/urandom fallback. Needs no hiped. Prints PASS/FAIL lines; exit status 1 on failure.
- * getrandom() is defined here, so it replaces libc's in libhipe.a: by default it passes through to the kernel,
+/* Tests how hiped makes FIFOs for HIPE_OP_REQUEST_FIFO (hipe_fifo_create() and hipe_fifo_dir() in the shared
+ * common.c, which libhipe.a also contains): folder choice, name, mode under a narrow umask, suffix, short buffer,
+ * retry on an existing name, and the /dev/urandom fallback. Needs no hiped. Prints PASS/FAIL lines; exit status 1 on failure.
+ * getrandom() is defined here, so it replaces libc's in common.c: by default it passes through to the kernel,
  * but a test can make it repeat fixed bytes or fail with ENOSYS. */
 
 #define _GNU_SOURCE
 #include "hipe.h"
+#include "common.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -23,6 +25,8 @@ ssize_t getrandom(void* buf, size_t length, unsigned int flags) {
     if(fixedCalls > 0) { fixedCalls--; memset(buf, 0x11, length); return length; }
     return syscall(SYS_getrandom, buf, length, flags);
 }
+
+static int make(const char* suffix, char* path, size_t size) { return hipe_fifo_create(hipe_fifo_dir(), suffix, path, size); }
 
 static int failures = 0;
 static void check(int ok, const char* what) {
@@ -45,7 +49,7 @@ int main() {
 
     /*HIPE_FIFO_DIR set: FIFO there, random name, mode 0660 despite umask 077*/
     setenv("HIPE_FIFO_DIR", dir, 1);
-    int r = hipe_make_fifo(NULL, path, sizeof path);
+    int r = make(NULL, path, sizeof path);
     check(r == 0, "made a FIFO with HIPE_FIFO_DIR set");
     check(strncmp(path, dir, strlen(dir)) == 0 && path[strlen(dir)] == '/', "  it is in HIPE_FIFO_DIR");
     check(isHexName(path + strlen(dir) + 1, ""), "  its name is 32 lowercase hex digits");
@@ -54,24 +58,24 @@ int main() {
     unlink(path);
 
     /*two calls give different names*/
-    hipe_make_fifo("", path, sizeof path);
-    hipe_make_fifo("", path2, sizeof path2);
+    make("", path, sizeof path);
+    make("", path2, sizeof path2);
     check(strcmp(path, path2) != 0, "two FIFOs get different names");
     unlink(path); unlink(path2);
 
     /*suffix*/
-    r = hipe_make_fifo(".pdf", path, sizeof path);
+    r = make(".pdf", path, sizeof path);
     check(r == 0 && isHexName(strrchr(path, '/') + 1, ".pdf"), "suffix .pdf follows the random name");
     unlink(path);
     errno = 0;
-    r = hipe_make_fifo("../x", path, sizeof path);
+    r = make("../x", path, sizeof path);
     check(r == -1 && errno == EINVAL, "a suffix with '/' is refused with EINVAL");
 
     /*trailing slash on the folder*/
     char slashed[600];
     snprintf(slashed, sizeof slashed, "%s/", dir);
     setenv("HIPE_FIFO_DIR", slashed, 1);
-    r = hipe_make_fifo(NULL, path, sizeof path);
+    r = make(NULL, path, sizeof path);
     check(r == 0 && strstr(path, "//") == NULL, "HIPE_FIFO_DIR with a trailing '/' gives no '//'");
     unlink(path);
     setenv("HIPE_FIFO_DIR", dir, 1);
@@ -79,9 +83,9 @@ int main() {
     /*buffer too small, and exactly big enough*/
     size_t exact = strlen(dir) + 1 + 32 + 4 + 1;
     errno = 0;
-    r = hipe_make_fifo(".pdf", path, exact - 1);
+    r = make(".pdf", path, exact - 1);
     check(r == -1 && errno == ENAMETOOLONG && path[0] == '\0', "a buffer one byte short gives ENAMETOOLONG");
-    r = hipe_make_fifo(".pdf", path, exact);
+    r = make(".pdf", path, exact);
     check(r == 0 && strlen(path) == exact - 1, "a buffer of exactly the right size works");
     unlink(path);
 
@@ -89,7 +93,7 @@ int main() {
     snprintf(expected, sizeof expected, "%s/11111111111111111111111111111111", dir);
     FILE* f = fopen(expected, "w"); fputs("keep", f); fclose(f);
     fixedCalls = 1;
-    r = hipe_make_fifo(NULL, path, sizeof path);
+    r = make(NULL, path, sizeof path);
     check(r == 0 && strcmp(path, expected) != 0, "a taken name is skipped for a new random one");
     check(stat(expected, &st) == 0 && S_ISREG(st.st_mode) && st.st_size == 4, "  the existing file is untouched");
     unlink(path);
@@ -97,7 +101,7 @@ int main() {
     /*every name taken: gives up with EEXIST after a few tries*/
     fixedCalls = 1000; calls = 0;
     errno = 0;
-    r = hipe_make_fifo(NULL, path, sizeof path);
+    r = make(NULL, path, sizeof path);
     check(r == -1 && errno == EEXIST && path[0] == '\0', "gives up with EEXIST when every name is taken");
     check(calls > 1 && calls <= 16, "  after a few tries");
     check(stat(expected, &st) == 0 && S_ISREG(st.st_mode), "  still without removing the existing file");
@@ -106,7 +110,7 @@ int main() {
 
     /*no getrandom(): /dev/urandom*/
     failNosys = 1;
-    r = hipe_make_fifo(NULL, path, sizeof path);
+    r = make(NULL, path, sizeof path);
     check(r == 0 && isHexName(strrchr(path, '/') + 1, ""), "falls back to /dev/urandom without getrandom()");
     unlink(path);
     failNosys = 0;
@@ -116,7 +120,7 @@ int main() {
     snprintf(missing, sizeof missing, "%s/no-such-folder", dir);
     setenv("HIPE_FIFO_DIR", missing, 1);
     errno = 0;
-    r = hipe_make_fifo(NULL, path, sizeof path);
+    r = make(NULL, path, sizeof path);
     check(r == -1 && errno == ENOENT, "a missing folder gives mkfifo's ENOENT");
 
     /*HIPE_FIFO_DIR empty or unset: XDG_RUNTIME_DIR, then /tmp*/
@@ -125,15 +129,15 @@ int main() {
     mkdir(xdg, 0700);
     setenv("HIPE_FIFO_DIR", "", 1);
     setenv("XDG_RUNTIME_DIR", xdg, 1);
-    r = hipe_make_fifo(NULL, path, sizeof path);
+    r = make(NULL, path, sizeof path);
     check(r == 0 && strncmp(path, xdg, strlen(xdg)) == 0, "empty HIPE_FIFO_DIR uses XDG_RUNTIME_DIR");
     unlink(path);
     unsetenv("HIPE_FIFO_DIR");
-    r = hipe_make_fifo(NULL, path, sizeof path);
+    r = make(NULL, path, sizeof path);
     check(r == 0 && strncmp(path, xdg, strlen(xdg)) == 0, "unset HIPE_FIFO_DIR uses XDG_RUNTIME_DIR");
     unlink(path);
     unsetenv("XDG_RUNTIME_DIR");
-    r = hipe_make_fifo(NULL, path, sizeof path);
+    r = make(NULL, path, sizeof path);
     check(r == 0 && strncmp(path, "/tmp/", 5) == 0 && isHexName(path + 5, ""), "neither set uses /tmp");
     check(stat(path, &st) == 0 && (st.st_mode & 07777) == 0660, "  with mode 0660");
     unlink(path);

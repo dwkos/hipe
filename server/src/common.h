@@ -69,7 +69,7 @@ int hipe_fifo_create(const char* dir, const char* suffix, char* path_out, size_t
 /* Makes a FIFO in dir named with 128 random bits as 32 lowercase hex digits, then suffix (NULL or "" for none), with
  * mode 0660 whatever the umask. A taken name is retried with a new one a few times; nothing is ever removed first.
  * Returns 0 with the path in path_out, or -1 with errno: ENAMETOOLONG (path_size too small), EINVAL (bad suffix),
- * EEXIST (no free name found), or mkfifo()'s. Used by hipe_make_fifo() and by hiped for HIPE_OP_REQUEST_FIFO. */
+ * EEXIST (no free name found), or mkfifo()'s. Used by hiped for HIPE_OP_REQUEST_FIFO; hipe_fifo_suffix_ok() also by libhipe. */
 
 
 /**

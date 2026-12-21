@@ -2,7 +2,7 @@
 # Runs hiped's tests on a private display and hiped (Xephyr, own socket and keyfile), against the hiped and
 # libhipe built in this tree. Needs Xephyr and xdotool. Build first: make in api/ and server/.
 #   server/tests/run.sh               the location, markup, text, CSS, instruction, focus, Tab order, FIFO relay, frame mouse, frame colour, dialog,
-#                                     hipe_make_fifo() and server FIFO tests
+#                                     FIFO-making and server FIFO tests
 #   server/tests/run.sh memory        hiped's memory over repeated rebuilds of a 500-line group (must stay flat)
 #   server/tests/run.sh bench [n]     APPEND_TAG and mode 3 timings, n instructions each (default 20000)
 # TEST_DISPLAY picks the display (default :95). Exit status is non-zero if a test failed.
