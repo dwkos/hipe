@@ -134,8 +134,8 @@ const char* hipe_last_error(hipe_session session);
 
 int hipe_request_fifo(hipe_session session, const char* suffix, char* path_out, size_t path_size);
 /* Asks the server to create a FIFO file (a named pipe) for a FIFO exchange (HIPE_OP_FIFO_RESPONSE), and waits for its
- * answer. The server only creates the file and later removes it; it never opens it. The file is in the server's FIFO
- * folder, named with 32 random hexadecimal digits followed by suffix (e.g. ".pdf"; NULL or ""
+ * answer. The server only creates the file and later removes it; it never opens it. The file is in the folder named by
+ * HIPE_FIFO_DIR in the server's environment, or else the server's XDG_RUNTIME_DIR, or else /tmp, named with 32 random hexadecimal digits followed by suffix (e.g. ".pdf"; NULL or ""
  * for none; at most 32 bytes, with no '/' or control characters), with mode 0660. Writes its path to path_out, which
  * holds path_size bytes including the terminating '\0', and returns 0. Returns -1 with errno set if it fails:
  * ENOSYS if the server is too old to make FIFOs (nothing is sent), EINVAL for a bad suffix,
