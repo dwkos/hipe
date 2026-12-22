@@ -368,7 +368,7 @@ int hipe_fifo_create(const char* dir, const char* suffix, char* path_out, size_t
     size_t dirLength = strlen(dir);
     while(dirLength > 1 && dir[dirLength-1] == '/') dirLength--; /*"/run/x/" is "/run/x"*/
     int slash = !(dirLength == 1 && dir[0] == '/');
-    size_t needed = dirLength + slash + 32 + strlen(suffix) + 1;
+    size_t needed = dirLength + slash + strlen(HIPE_FIFO_NAME_PREFIX) + 32 + strlen(suffix) + 1;
     if(needed > path_size) { errno = ENAMETOOLONG; return -1; }
 
     for(int attempt = 0; attempt < HIPE_FIFO_NAME_ATTEMPTS; attempt++) {
@@ -377,6 +377,7 @@ int hipe_fifo_create(const char* dir, const char* suffix, char* path_out, size_t
         char* p = path_out;
         memcpy(p, dir, dirLength); p += dirLength;
         if(slash) *p++ = '/';
+        p += sprintf(p, "%s", HIPE_FIFO_NAME_PREFIX);
         for(int i = 0; i < 16; i++) p += sprintf(p, "%02x", bits[i]);
         strcpy(p, suffix);
 

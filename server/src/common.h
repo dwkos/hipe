@@ -58,6 +58,7 @@ Returns -1 if bufferSize is too small to fit the path.
 
 
 #define HIPE_FIFO_SUFFIX_MAX 32 /*longest suffix a FIFO's name may have, in bytes*/
+#define HIPE_FIFO_NAME_PREFIX "hipe-" /*starts every FIFO's name, so a user can tell where files in e.g. /tmp came from*/
 
 const char* hipe_fifo_dir(void);
 /* The folder FIFOs are made in: $HIPE_FIFO_DIR if set and not empty, else $XDG_RUNTIME_DIR, else /tmp. */
@@ -66,7 +67,7 @@ int hipe_fifo_suffix_ok(const char* suffix);
 /* 1 if suffix may end a FIFO's name: at most HIPE_FIFO_SUFFIX_MAX bytes, no '/' and no control characters. */
 
 int hipe_fifo_create(const char* dir, const char* suffix, char* path_out, size_t path_size);
-/* Makes a FIFO in dir named with 128 random bits as 32 lowercase hex digits, then suffix (NULL or "" for none), with
+/* Makes a FIFO in dir named HIPE_FIFO_NAME_PREFIX, 128 random bits as 32 lowercase hex digits, then suffix (NULL or "" for none), with
  * mode 0660 whatever the umask. A taken name is retried with a new one a few times; nothing is ever removed first.
  * Returns 0 with the path in path_out, or -1 with errno: ENAMETOOLONG (path_size too small), EINVAL (bad suffix),
  * EEXIST (no free name found), or mkfifo()'s. Used by hiped for HIPE_OP_REQUEST_FIFO; hipe_fifo_suffix_ok() also by libhipe. */

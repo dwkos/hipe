@@ -35,6 +35,8 @@ static void check(int ok, const char* what) {
 }
 
 static int isHexName(const char* name, const char* suffix) {
+    if(strncmp(name, "hipe-", 5)) return 0;
+    name += 5;
     if(strlen(name) != 32 + strlen(suffix)) return 0;
     for(int i = 0; i < 32; i++) if(!((name[i] >= '0' && name[i] <= '9') || (name[i] >= 'a' && name[i] <= 'f'))) return 0;
     return strcmp(name + 32, suffix) == 0;
@@ -52,7 +54,7 @@ int main() {
     int r = make(NULL, path, sizeof path);
     check(r == 0, "made a FIFO with HIPE_FIFO_DIR set");
     check(strncmp(path, dir, strlen(dir)) == 0 && path[strlen(dir)] == '/', "  it is in HIPE_FIFO_DIR");
-    check(isHexName(path + strlen(dir) + 1, ""), "  its name is 32 lowercase hex digits");
+    check(isHexName(path + strlen(dir) + 1, ""), "  its name is hipe- and 32 lowercase hex digits");
     check(stat(path, &st) == 0 && S_ISFIFO(st.st_mode), "  it is a FIFO");
     check((st.st_mode & 07777) == 0660, "  its mode is 0660 under umask 077");
     unlink(path);
@@ -81,7 +83,7 @@ int main() {
     setenv("HIPE_FIFO_DIR", dir, 1);
 
     /*buffer too small, and exactly big enough*/
-    size_t exact = strlen(dir) + 1 + 32 + 4 + 1;
+    size_t exact = strlen(dir) + 1 + 5 + 32 + 4 + 1;
     errno = 0;
     r = make(".pdf", path, exact - 1);
     check(r == -1 && errno == ENAMETOOLONG && path[0] == '\0', "a buffer one byte short gives ENAMETOOLONG");
@@ -90,7 +92,7 @@ int main() {
     unlink(path);
 
     /*EEXIST: the first name is taken, so another is tried and the existing file is left alone*/
-    snprintf(expected, sizeof expected, "%s/11111111111111111111111111111111", dir);
+    snprintf(expected, sizeof expected, "%s/hipe-11111111111111111111111111111111", dir);
     FILE* f = fopen(expected, "w"); fputs("keep", f); fclose(f);
     fixedCalls = 1;
     r = make(NULL, path, sizeof path);

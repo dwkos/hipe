@@ -126,7 +126,9 @@ int main() {
     /*a request and its answer*/
     int r = hipe_request_fifo(s, NULL, path, sizeof path);
     CHECK("hiped makes a FIFO", r == 0);
-    CHECK("  in its HIPE_FIFO_DIR", strncmp(path, dir, strlen(dir)) == 0 && strlen(path) == strlen(dir) + 1 + 32);
+    size_t plain = strlen(path); /*the length of a name without suffix*/
+    CHECK("  in its HIPE_FIFO_DIR", strncmp(path, dir, strlen(dir)) == 0 && path[strlen(dir)] == '/');
+    CHECK("  its name starts with hipe-", strncmp(path + strlen(dir) + 1, "hipe-", 5) == 0 && plain > strlen(dir) + 6);
     CHECK("  a FIFO with mode 0660 (hiped runs with umask 077)",
           stat(path, &st) == 0 && S_ISFIFO(st.st_mode) && (st.st_mode & 07777) == 0660);
     hipe_request_fifo(s, "", path2, sizeof path2);
@@ -139,7 +141,7 @@ int main() {
 
     /*suffixes*/
     r = hipe_request_fifo(s, ".pdf", path, sizeof path);
-    CHECK("a suffix ends the name", r == 0 && strlen(path) == strlen(dir) + 1 + 32 + 4 && !strcmp(path + strlen(path) - 4, ".pdf"));
+    CHECK("a suffix ends the name", r == 0 && strlen(path) == plain + 4 && !strcmp(path + strlen(path) - 4, ".pdf"));
     hipe_release_fifo(s, path);
     errno = 0;
     CHECK("libhipe refuses a suffix with '/' (EINVAL)", hipe_request_fifo(s, "/../x", path, sizeof path) == -1 && errno == EINVAL);
@@ -151,7 +153,7 @@ int main() {
     CHECK("hiped refuses a suffix with a '\\0' in it", !rawRequest(s, ".a\0/b", 5, errnoText));
 
     /*path buffer too small: ENAMETOOLONG, and the FIFO is given back*/
-    size_t exact = strlen(dir) + 1 + 32 + 1;
+    size_t exact = plain + 1;
     errno = 0;
     r = hipe_request_fifo(s, NULL, path, exact - 1);
     CHECK("a path buffer one byte short gives ENAMETOOLONG", r == -1 && errno == ENAMETOOLONG);

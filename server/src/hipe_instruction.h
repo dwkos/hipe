@@ -775,8 +775,8 @@ extern "C" {
  * connection. The server only creates the file and later removes it; it never opens it. arg[0] ==
  * a suffix for its name (e.g. ".pdf"), or empty: at most 32 bytes, no '/' and no control characters. The server
  * replies with HIPE_OP_FIFO_RETURN, with the same requestor. The FIFO is in the server's FIFO folder ($HIPE_FIFO_DIR,
- * else $XDG_RUNTIME_DIR, else /tmp, from the server's environment), named with 32 random hexadecimal digits and the
- * suffix, with mode 0660. The server removes it on HIPE_OP_RELEASE_FIFO or when the connection ends. A connection may
+ * else $XDG_RUNTIME_DIR, else /tmp, from the server's environment), named with a random string starting "hipe-", then
+ * the suffix, with mode 0660. The server removes it on HIPE_OP_RELEASE_FIFO or when the connection ends. A connection may
  * hold up to 256 at once. Only servers whose HIPE_OP_CONTAINER_GRANT arg[1] is at least 1 know this instruction
  * (see HIPE_SERVER_FEATURES); hipe_request_fifo() checks that for you.
  */
