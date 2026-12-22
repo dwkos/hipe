@@ -133,8 +133,9 @@ const char* hipe_last_error(hipe_session session);
  * With session == 0: the reason this thread's last hipe_open_session() was refused, or "". */
 
 int hipe_request_fifo(hipe_session session, const char* suffix, char* path_out, size_t path_size);
-/* Asks the server to make a FIFO for a file exchange (HIPE_OP_FIFO_RESPONSE), and waits for its answer. The FIFO is
- * in the server's FIFO folder, named with 32 random hexadecimal digits followed by suffix (e.g. ".pdf"; NULL or ""
+/* Asks the server to create a FIFO file (a named pipe) for a FIFO exchange (HIPE_OP_FIFO_RESPONSE), and waits for its
+ * answer. The server only creates the file and later removes it; it never opens it. The file is in the server's FIFO
+ * folder, named with 32 random hexadecimal digits followed by suffix (e.g. ".pdf"; NULL or ""
  * for none; at most 32 bytes, with no '/' or control characters), with mode 0660. Writes its path to path_out, which
  * holds path_size bytes including the terminating '\0', and returns 0. Returns -1 with errno set if it fails:
  * ENOSYS if the server is too old to make FIFOs (nothing is sent), EINVAL for a bad suffix,
@@ -144,7 +145,9 @@ int hipe_request_fifo(hipe_session session, const char* suffix, char* path_out, 
  * Like hipe_await_instruction(), don't call it while another thread retrieves instructions from the session. */
 
 int hipe_release_fifo(hipe_session session, const char* path);
-/* Tells the server that the exchange using a FIFO from hipe_request_fifo() is over, and the server removes it.
+/* Tells the server that the application has finished with a FIFO file from hipe_request_fifo(), and the server
+ * removes the file. Call it when the FIFO exchange is over: ends already open keep working, but the path can't be
+ * opened again.
  * Returns 0, or -1 with errno set (ENOSYS, EINVAL, ENOTCONN). A path the server didn't make for this session is
  * left alone, and the server reports it with HIPE_OP_SERVER_NOTICE. */
 

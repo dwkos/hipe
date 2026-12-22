@@ -771,7 +771,8 @@ extern "C" {
  */
 
 #define HIPE_OP_REQUEST_FIFO 90
-/* Asks the server to make a FIFO for a file exchange (see HIPE_OP_FIFO_RESPONSE), owned by this connection. arg[0] ==
+/* Asks the server to create a FIFO file (a named pipe) for a FIFO exchange (see HIPE_OP_FIFO_RESPONSE), owned by this
+ * connection. The server only creates the file and later removes it; it never opens it. arg[0] ==
  * a suffix for its name (e.g. ".pdf"), or empty: at most 32 bytes, no '/' and no control characters. The server
  * replies with HIPE_OP_FIFO_RETURN, with the same requestor. The FIFO is in the server's FIFO folder ($HIPE_FIFO_DIR,
  * else $XDG_RUNTIME_DIR, else /tmp, from the server's environment), named with 32 random hexadecimal digits and the
@@ -787,8 +788,9 @@ extern "C" {
  */
 
 #define HIPE_OP_RELEASE_FIFO 92
-/* Tells the server that the client is done with a FIFO it made for this connection. arg[0] == its path, as given
- * in HIPE_OP_FIFO_RETURN. The server removes it. Any other path is left alone and answered with
+/* Tells the server that the client is done with a FIFO file it created for this connection. arg[0] == its path, as
+ * given in HIPE_OP_FIFO_RETURN. The server removes the file (open ends keep working; the exchange itself ends with
+ * HIPE_OP_FIFO_DROP_PEER). Any other path is left alone and answered with
  * HIPE_OP_SERVER_NOTICE.
  */
 
