@@ -233,7 +233,7 @@ int main(int argc, char *argv[])
 
     QApplication a(argc, argv);
     a.setApplicationName("Hipe display server");
-    a.setApplicationVersion("3.3 beta");
+    a.setApplicationVersion("3.4 beta");
 
     std::stringstream userid; userid << getuid();
     uid = userid.str();

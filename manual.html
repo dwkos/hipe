@@ -2,7 +2,7 @@
 <html>
 <head>
     <meta charset="utf-8" />
-    <title>Hipe 3.3 beta manual</title>
+    <title>Hipe 3.4 beta manual</title>
     <meta name="viewport" content="width=600, initial-scale=1.0" />
     <style type="text/css">
 body {
@@ -252,7 +252,7 @@ td:first-child tt {
 <body>
 
 <div id="content">
-<h1 class="unrolltitle">Hipe 3.3 beta manual</h1>
+<h1 class="unrolltitle">Hipe 3.4 beta manual</h1>
 <p style="text-align:center">A copy of the documentation at <a href="https://hipe.generaldevelopment.net/">https://hipe.generaldevelopment.net</a>, as of this release.</p>
 <div class="unrolltoc">
 <ul>
@@ -303,6 +303,7 @@ td:first-child tt {
 <li><a href="#documentation-hipe-api-hipe-op-fifo-open">HIPE_OP_FIFO_OPEN</a></li>
 <li><a href="#documentation-hipe-api-hipe-op-fifo-remove-ability">HIPE_OP_FIFO_REMOVE_ABILITY</a></li>
 <li><a href="#documentation-hipe-api-hipe-op-fifo-response">HIPE_OP_FIFO_RESPONSE</a></li>
+<li><a href="#documentation-hipe-api-hipe-op-fifo-return">HIPE_OP_FIFO_RETURN</a></li>
 <li><a href="#documentation-hipe-api-hipe-op-file-return">HIPE_OP_FILE_RETURN</a></li>
 <li><a href="#documentation-hipe-api-hipe-op-find-result">HIPE_OP_FIND_RESULT</a></li>
 <li><a href="#documentation-hipe-api-hipe-op-find-text">HIPE_OP_FIND_TEXT</a></li>
@@ -336,8 +337,10 @@ td:first-child tt {
 <li><a href="#documentation-hipe-api-hipe-op-message">HIPE_OP_MESSAGE</a></li>
 <li><a href="#documentation-hipe-api-hipe-op-open-link">HIPE_OP_OPEN_LINK</a></li>
 <li><a href="#documentation-hipe-api-hipe-op-range-geometry">HIPE_OP_RANGE_GEOMETRY</a></li>
+<li><a href="#documentation-hipe-api-hipe-op-release-fifo">HIPE_OP_RELEASE_FIFO</a></li>
 <li><a href="#documentation-hipe-api-hipe-op-remove-attribute">HIPE_OP_REMOVE_ATTRIBUTE</a></li>
 <li><a href="#documentation-hipe-api-hipe-op-request-container">HIPE_OP_REQUEST_CONTAINER</a></li>
+<li><a href="#documentation-hipe-api-hipe-op-request-fifo">HIPE_OP_REQUEST_FIFO</a></li>
 <li><a href="#documentation-hipe-api-hipe-op-scroll-by">HIPE_OP_SCROLL_BY</a></li>
 <li><a href="#documentation-hipe-api-hipe-op-scroll-to">HIPE_OP_SCROLL_TO</a></li>
 <li><a href="#documentation-hipe-api-hipe-op-server-denied">HIPE_OP_SERVER_DENIED</a></li>
@@ -734,6 +737,15 @@ be read, <tt>hiped</tt> doesn't start. To run with no stylesheets when the file 
 <p>Applications use the first stylesheet (index <tt>1</tt>) by default. Setting <tt>HIPE_THEME</tt> in an
 application's environment selects another one by its index, counting from 1, or <tt>0</tt> for no default
 stylesheet.</p>
+
+<h3>FIFO folder</h3>
+
+<p><tt>hiped</tt> makes FIFOs for applications' file exchanges (<tt>HIPE_OP_REQUEST_FIFO</tt>) in the folder
+named by <tt>HIPE_FIFO_DIR</tt> in its environment, or if that is unset or empty, <tt>XDG_RUNTIME_DIR</tt>, or
+else <tt>/tmp</tt>. The folder must already exist. Where applications run as different users, give
+<tt>hiped</tt> a folder that only it can write to and that nobody can list, with a group that the applications'
+users belong to (for example mode <tt>2710</tt>, owned by <tt>hiped</tt>'s user and that group): the FIFOs are
+mode <tt>0660</tt>, and their random names are what gives access to them.</p>
 </div>
 <h2 id="documentation-hipe-api" class="unrollheading unrollheading1">Hipe API</h2>
 <h3 id="documentation-hipe-api-the-hipe-api" class="unrollheading unrollheading2">The Hipe API</h3>
@@ -1241,6 +1253,61 @@ const char* hipe_last_error(hipe_session session)
 use"</tt>), or <tt>""</tt>. With <tt>session == 0</tt>: the reason the last <tt>hipe_open_session()</tt> was
 refused, or <tt>""</tt>. Lets an application tell its user why it lost its frame.</p>
 
+<h2>Functions for exchanging files</h2>
+
+<p>FIFOs for file exchanges between applications (see "Interprocess communication"), for the host to send to the
+client in <tt>HIPE_OP_FIFO_RESPONSE</tt>. The display server makes the FIFO, names it with 32 random hexadecimal
+digits followed by <tt>suffix</tt>, so other applications can't guess it, and gives it mode <tt>0660</tt>.</p>
+
+<h3><tt>hipe_request_fifo()</tt></h3>
+
+<p>Asks the display server to make a FIFO, and waits for its answer.</p>
+
+<pre>
+int hipe_request_fifo(hipe_session session, const char* suffix, char* path_out, size_t path_size)
+</pre>
+
+<ul>
+    <li><tt>session</tt> is the session handle that was obtained when <tt>hipe_open_session()</tt> was called.
+        The FIFO belongs to it.</li>
+    <li><tt>suffix</tt> is added to the end of the name, for example <tt>".pdf"</tt>. <tt>NULL</tt> or
+        <tt>""</tt> for none. At most 32 bytes, with no <tt>/</tt> and no control characters.</li>
+    <li><tt>path_out</tt> receives the FIFO's full path.</li>
+    <li><tt>path_size</tt> is the size of <tt>path_out</tt> in bytes, including the terminating
+        <tt>'\0'</tt>.</li>
+</ul>
+
+<p>Returns <tt>0</tt>, or <tt>-1</tt> with <tt>errno</tt> set:</p>
+
+<table><tbody>
+<tr><th><tt>errno</tt></th><th>Meaning</th></tr>
+<tr><td><tt>ENOSYS</tt></td><td>The display server is too old to make FIFOs. Nothing was sent to it.</td></tr>
+<tr><td><tt>EINVAL</tt></td><td><tt>suffix</tt> is too long or contains <tt>/</tt> or a control character, or
+<tt>path_out</tt> is <tt>NULL</tt>.</td></tr>
+<tr><td><tt>EDQUOT</tt></td><td>The session already holds 256 FIFOs. Release some first.</td></tr>
+<tr><td><tt>ENAMETOOLONG</tt></td><td>The path doesn't fit in <tt>path_size</tt> bytes. The FIFO is given
+back.</td></tr>
+<tr><td><tt>ENOTCONN</tt></td><td>The session is disconnected.</td></tr>
+<tr><td>Others</td><td>From <tt>mkfifo()</tt> in the server: for example <tt>ENOENT</tt> if its FIFO folder doesn't
+exist.</td></tr>
+</tbody></table>
+
+<p>The FIFO is in the display server's FIFO folder (see "Running hiped"). Don't remove it yourself: the server
+removes it after <tt>hipe_release_fifo()</tt>, or when the session ends, even if the application crashes.</p>
+
+<p>Like <tt>hipe_await_instruction()</tt>, it takes instructions from the session while it waits, queuing any
+others, so don't call it while another thread is retrieving instructions from the same session.</p>
+
+<h3><tt>hipe_release_fifo()</tt></h3>
+
+<pre>
+int hipe_release_fifo(hipe_session session, const char* path)
+</pre>
+
+<p>Tells the display server that the exchange using a FIFO from <tt>hipe_request_fifo()</tt> is over, and the
+server removes it. Returns <tt>0</tt>, or <tt>-1</tt> with <tt>errno</tt> set: <tt>ENOSYS</tt> (older server),
+<tt>EINVAL</tt> (no path) or <tt>ENOTCONN</tt>. A path the server didn't make for this session is left alone, and
+the server reports it with <tt>HIPE_OP_SERVER_NOTICE</tt>.</p>
 </div>
 <h3 id="documentation-hipe-api-c-extensions" class="unrollheading unrollheading2">C++ extensions</h3>
 <div class="unrollsection unrollsection2">
@@ -1454,7 +1521,11 @@ functions, each equivalent to the C function named:</p>
 <tr><td><tt>int queuedInstructions() const</tt></td><td><tt>hipe_queued_instructions()</tt></td></tr>
 <tr><td><tt>void setBuffered(bool buffered)</tt></td><td><tt>hipe_set_buffered()</tt></td></tr>
 <tr><td><tt>int flush()</tt></td><td><tt>hipe_flush()</tt></td></tr>
+<tr><td><tt>std::string requestFifo(const std::string&amp; suffix = "")</tt></td><td><tt>hipe_request_fifo()</tt>:
+returns the FIFO's path, or <tt>""</tt> with <tt>errno</tt> set</td></tr>
+<tr><td><tt>int releaseFifo(const std::string&amp; path)</tt></td><td><tt>hipe_release_fifo()</tt></td></tr>
 </tbody></table>
+
 </div>
 <h3 id="documentation-hipe-api-multithreading-considerations" class="unrollheading unrollheading2">Multithreading considerations</h3>
 <div class="unrollsection unrollsection2">
@@ -1567,6 +1638,11 @@ must be entirely received at the other end before it can be used.</p>
 <p>Examples include sending a file from a word processor application to a printer application, saving a file to a cloud application by writing to a FIFO that is then read by the cloud access utility, and even simply loading a file by requesting the file's contents from a file manager utility.</p>
 
 <p>Hipe does not create or maintain FIFO resources itself but does provide a set of instructions for allowing applications in Hipe to negotiate setting them up and exchange of data.</p>
+
+<p>The host asks the display server for the FIFO with <tt>hipe_request_fifo()</tt>, and sends its path to the
+client. The server makes it in its FIFO folder (see "Running hiped") with a random name that other applications
+can't guess, and mode <tt>0660</tt>. It removes the FIFO when the host calls <tt>hipe_release_fifo()</tt>, or when
+the host's connection ends.</p>
 
 <ul>
   <li><tt>HIPE_OP_FIFO_ADD_ABILITY</tt>: A client application can issue this instruction to notify the parent frame of a capability that it has. For example, the ability to save a file to a certain hardware device. The parent frame (e.g. a framing manager) can then choose to maintian a menu of capablities for the user to choose from when choosing to export or import data into another child frame. <strong>Note:</strong> a framing manager that does not support the use of FIFOs can simply ignore such instructions.</li>
@@ -2475,6 +2551,11 @@ session. It is received and processed automatically by
     <li><tt>arg[0]</tt>:
         "1" if a frame has been granted to the client application, or
         "0" if the request was denied (invalid or expired host key)
+    </li>
+    <li><tt>arg[1]</tt>:
+        The server's feature level, a number that grows as servers learn instructions an application may need to
+        check for. <tt>"0"</tt> from servers that predate it; <tt>"1"</tt>: <tt>HIPE_OP_REQUEST_FIFO</tt>,
+        <tt>HIPE_OP_FIFO_RETURN</tt> and <tt>HIPE_OP_RELEASE_FIFO</tt>. Defined as <tt>HIPE_SERVER_FEATURES</tt>.
     </li>
 
 </ul>
@@ -3886,6 +3967,33 @@ sends it, the host serves the client as usual.</p>
 
 
 </div>
+<h3 id="documentation-hipe-api-hipe-op-fifo-return" class="unrollheading unrollheading2">HIPE_OP_FIFO_RETURN</h3>
+<div class="unrollsection unrollsection2">
+<h1>Instruction set reference</h1>
+
+<h2><tt>HIPE_OP_FIFO_RETURN</tt></h2>
+
+<p>Sent by the display server in reply to <tt>HIPE_OP_REQUEST_FIFO</tt>.</p>
+
+<ul>
+    <li><tt>requestor</tt>: The value from the <tt>HIPE_OP_REQUEST_FIFO</tt> instruction.
+    </li>
+    <li><tt>arg[0]</tt>: The FIFO's absolute path, or empty if no FIFO was made.
+    </li>
+    <li><tt>arg[1]</tt>: If no FIFO was made, the reason as an <tt>errno</tt> value in decimal (see below).
+    </li>
+    <li><tt>arg[2]</tt>: If no FIFO was made, the reason as text.
+    </li>
+</ul>
+
+<table><tbody>
+<tr><th><tt>errno</tt></th><th>Reason</th></tr>
+<tr><td><tt>EINVAL</tt></td><td>The suffix is too long, or contains <tt>/</tt> or a control character.</td></tr>
+<tr><td><tt>EDQUOT</tt></td><td>The connection already holds 256 FIFOs.</td></tr>
+<tr><td>Others</td><td>From <tt>mkfifo()</tt> in the server: for example <tt>ENOENT</tt> if its FIFO folder doesn't
+exist.</td></tr>
+</tbody></table>
+</div>
 <h3 id="documentation-hipe-api-hipe-op-file-return" class="unrollheading unrollheading2">HIPE_OP_FILE_RETURN</h3>
 <div class="unrollsection unrollsection2">
 <h1>Instruction set reference</h1>
@@ -5074,6 +5182,25 @@ on.</p>
 <p><tt>arg[0]</tt> is empty if there is nothing to report: the element isn't displayed, the range covers no
 text, or the request was for the element's cursor and the cursor isn't in the element.</p>
 </div>
+<h3 id="documentation-hipe-api-hipe-op-release-fifo" class="unrollheading unrollheading2">HIPE_OP_RELEASE_FIFO</h3>
+<div class="unrollsection unrollsection2">
+<h1>Instruction set reference</h1>
+
+<h2><tt>HIPE_OP_RELEASE_FIFO</tt></h2>
+
+<p>Tells the display server that an application has finished with a FIFO the server made for it with
+<tt>HIPE_OP_REQUEST_FIFO</tt>. The server removes the FIFO. Applications normally call
+<tt>hipe_release_fifo()</tt>.</p>
+
+<ul>
+    <li><tt>arg[0]</tt>: The FIFO's path, as given in <tt>HIPE_OP_FIFO_RETURN</tt>.
+    </li>
+</ul>
+
+<p>There is no reply. A path the server didn't make for this connection is left alone, and the server reports it
+with <tt>HIPE_OP_SERVER_NOTICE</tt>. FIFOs an application hasn't released are removed when its connection
+ends.</p>
+</div>
 <h3 id="documentation-hipe-api-hipe-op-remove-attribute" class="unrollheading unrollheading2">HIPE_OP_REMOVE_ATTRIBUTE</h3>
 <div class="unrollsection unrollsection2">
 <h1>Instruction set reference</h1>
@@ -5134,6 +5261,41 @@ into hiped, and different clients require a different theme; usually specified v
 an environment variable. If blank the default CSS theme will be used. A value of 0
 means that only minimal default styling should be used, which then gives the client absolute
 control over GUI styling.</p>
+</div>
+<h3 id="documentation-hipe-api-hipe-op-request-fifo" class="unrollheading unrollheading2">HIPE_OP_REQUEST_FIFO</h3>
+<div class="unrollsection unrollsection2">
+<h1>Instruction set reference</h1>
+
+<h2><tt>HIPE_OP_REQUEST_FIFO</tt></h2>
+
+<p>Asks the display server to make a FIFO for a file exchange between applications (see "Interprocess
+communication"). The server replies with <tt>HIPE_OP_FIFO_RETURN</tt>. Applications normally call
+<tt>hipe_request_fifo()</tt>, which sends this instruction and waits for the reply.</p>
+
+<ul>
+    <li><tt>requestor</tt>: Any value; the reply has the same one.
+    </li>
+    <li><tt>arg[0]</tt>: A suffix for the FIFO's name, such as <tt>".pdf"</tt>, or empty for none. At most 32
+        bytes, with no <tt>/</tt> and no control characters.
+    </li>
+</ul>
+
+<h3>The FIFO</h3>
+
+<table><tbody>
+<tr><th>Property</th><th>Value</th></tr>
+<tr><td>Folder</td><td>The server's FIFO folder: <tt>HIPE_FIFO_DIR</tt> from the server's environment, or else
+<tt>XDG_RUNTIME_DIR</tt>, or else <tt>/tmp</tt> (see "Running hiped").</td></tr>
+<tr><td>Name</td><td>32 random hexadecimal digits, then the suffix.</td></tr>
+<tr><td>Mode</td><td><tt>0660</tt>.</td></tr>
+<tr><td>Removed</td><td>On <tt>HIPE_OP_RELEASE_FIFO</tt>, or when the application's connection ends, for whatever
+reason.</td></tr>
+<tr><td>Limit</td><td>256 at once per connection. Releasing one makes room for another.</td></tr>
+</tbody></table>
+
+<p>Older display servers don't know this instruction: such a server ignores it and never replies, so
+check first: the server's <tt>HIPE_OP_CONTAINER_GRANT</tt> has <tt>arg[1]</tt> of at least <tt>"1"</tt>.
+<tt>hipe_request_fifo()</tt> does this for you, and fails with <tt>ENOSYS</tt> without sending anything.</p>
 </div>
 <h3 id="documentation-hipe-api-hipe-op-scroll-by" class="unrollheading unrollheading2">HIPE_OP_SCROLL_BY</h3>
 <div class="unrollsection unrollsection2">
