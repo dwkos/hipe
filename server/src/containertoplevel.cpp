@@ -243,14 +243,16 @@ void ContainerTopLevel::showDialog(int64_t requestor, std::string title, std::st
 
 
 void ContainerTopLevel::sendFileResponse(int64_t requestor, std::string filepath, std::string accessMode) {
-    //separate filename and extension parts...
+    //separate the name and the extension, which are sent as two arguments...
     size_t strPos = filepath.rfind("/");
     if(strPos == std::string::npos) strPos = 0; else strPos++;
     std::string filename = filepath.substr(strPos);
-    strPos = filename.rfind("."); //isolate file extension
     std::string fileType;
-    if(strPos != std::string::npos) {
+    strPos = filename.rfind(".");
+    //a dot that starts or ends the name doesn't mark an extension (".profile", "odd.")
+    if(strPos != std::string::npos && strPos > 0 && strPos + 1 < filename.size()) {
         fileType = filename.substr(strPos+1);
+        filename.resize(strPos);
     }
     receiveMessage(HIPE_OP_FIFO_RESPONSE, requestor, {filepath, accessMode, filename, fileType}, nullptr);
 }

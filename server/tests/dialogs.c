@@ -16,7 +16,7 @@
 
 /* Dialogs shown by hiped for a top-level client (DIALOG, DIALOG_INPUT, FIFO_GET_PEER's file dialog): hiped keeps
  * serving instructions while one is open, a window shows one dialog at a time and later requests wait their turn,
- * each kind of answer is replied, the dialog blocks its own window but not other clients' windows, and a client
+ * each kind of answer is replied (a chosen file's name and type separately), the dialog blocks its own window but not other clients' windows, and a client
  * killed with dialogs open or waiting takes its window and dialogs with it. Run by run.sh against a private hiped
  * with no window manager, as a top-level client; answers and clicks use xdotool on $DISPLAY. A forked second
  * top-level window ("dialog-other") reports clicks over a pipe, and a forked "dialog-victim" is killed.
@@ -206,6 +206,31 @@ int main() {
     answer("Dlg D", "key Escape");
     r = reply(HIPE_OP_DIALOG_RETURN);
     CHECK("D6 cancelled dialog replied with no choice and 0", r == 15 && !strcmp(v, "") && !strcmp(v2, "0"));
+
+    /* ---- file dialog: the chosen file's name and type are separate, the path is whole ---- */
+    static const char* files[][3] = { /* file, name, type */
+        {"notes.txt", "notes", "txt"}, {"a.tar.gz", "a.tar", "gz"}, {"NOTES.TXT", "NOTES", "TXT"},
+        {"README", "README", ""}, {".profile", ".profile", ""}, {"odd.", "odd.", ""}};
+    char dir[] = "/tmp/hipe-dialogs-XXXXXX", path[100], label[100];
+    if(!mkdtemp(dir)) return 2;
+    for(unsigned i = 0; i < sizeof files / sizeof *files; i++) {
+        snprintf(path, sizeof path, "%s/%s", dir, files[i][0]);
+        FILE* f = fopen(path, "w"); if(f) fclose(f);
+        hipe_send(s, HIPE_OP_FIFO_GET_PEER, 20 + i, 0, 3, "", "r", "Choose a file\n*:Any file");
+        waitShown("Choose a file", 1);
+        char keys[160]; snprintf(keys, sizeof keys, "type --delay 40 %s", path);
+        answer("Choose a file", keys);
+        xdotool("key Return");
+        r = reply(HIPE_OP_FIFO_RESPONSE);
+        int pathOk = !strcmp(v, path);
+        snprintf(v, sizeof v, "%.*s", (int)last.arg_length[2], last.arg[2] ? last.arg[2] : "");
+        snprintf(v2, sizeof v2, "%.*s", (int)last.arg_length[3], last.arg[3] ? last.arg[3] : "");
+        snprintf(label, sizeof label, "D8 %s: whole path, name and type", files[i][0]);
+        CHECK(label, r == 20 + i && pathOk && !strcmp(v, files[i][1]) && !strcmp(v2, files[i][2]));
+        waitShown("Choose a file", 0);
+        unlink(path);
+    }
+    rmdir(dir);
 
     /* ---- a client killed with a dialog open and another waiting ---- */
     pid_t victim = startTopLevel(victimMain);
