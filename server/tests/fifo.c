@@ -133,15 +133,31 @@ int main() {
         hipe_instruction_clear(&r);
     }
 
-    /* at the top level there is no framing manager: FIFO_INFO to location 0 goes nowhere, and the session goes on */
-    hipe_send(s, HIPE_OP_FIFO_INFO, 0, 0, 4, a0, "", "", "");
+    /* at the top level there is no framing manager: hiped answers a query (arg[1] and arg[2] empty) with no values */
+    for(int i = 0; i < 2; i++) {
+        const char* path = i ? "" : a0;
+        hipe_send(s, HIPE_OP_FIFO_INFO, 70 + i, 0, 4, path, "", "", "");
+        alarm(10);
+        hipe_await_instruction(s, &r, HIPE_OP_FIFO_INFO);
+        alarm(0);
+        CHECK(i ? "FIFO_INFO query with no path answered at the top level" : "FIFO_INFO query by path answered at the top level",
+              r.location == 0 && r.requestor == 70u + i && argIs(&r, 0, path) && argIs(&r, 1, "ability=\npeer-title=")
+              && argIs(&r, 2, "") && argIs(&r, 3, ""));
+        hipe_instruction_clear(&r);
+    }
+
+    /* anything else in a FIFO_INFO to location 0 goes nowhere there, and the session goes on */
+    hipe_send(s, HIPE_OP_FIFO_INFO, 72, 0, 4, a0, "", a2, "");
     hipe_send(s, HIPE_OP_APPEND_TAG, 0, 0, 4, "span", "", "", "still here");
     hipe_send(s, HIPE_OP_GET_CONTENT, 0, hipe_newest_location(), 1, "0");
     alarm(10);
     hipe_await_instruction(s, &r, HIPE_OP_CONTENT_RETURN);
     alarm(0);
-    CHECK("FIFO_INFO at the top level is dropped without harm", argIs(&r, 0, "still here"));
+    CHECK("FIFO_INFO with properties at the top level is dropped without harm", argIs(&r, 0, "still here"));
     hipe_instruction_clear(&r);
+    int more = 0;
+    while(hipe_next_instruction(s, &r, 0) > 0) { more += r.opcode == HIPE_OP_FIFO_INFO; hipe_instruction_clear(&r); }
+    CHECK("FIFO_INFO with properties at the top level isn't answered", !more);
 
     kill(child, SIGTERM);
     hipe_close_session(s);

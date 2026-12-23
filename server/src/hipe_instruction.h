@@ -760,9 +760,9 @@ extern "C" {
  * to the sender only. A host that has received a HIPE_OP_FIFO_GET_PEER and not yet answered it may ask who sent it:
  * a query with arg[0] empty too, and that instruction's requestor. Every query is answered with its own requestor and
  * arg[0]; if the relationship is unknown or not the sender's, both keys below have empty values. A framing manager
- * without support for this instruction never answers, so don't wait without a time limit. Keys from the framing
- * manager: "ability" (the name of the ability the user chose), "peer-title" (the other end's title as shown to the
- * user).
+ * without support for this instruction never answers, so don't wait without a time limit. At the top level the server
+ * answers queries, with both keys empty. Keys from the framing manager: "ability" (the name of the ability the user
+ * chose), "peer-title" (the other end's title as shown to the user).
  */
 
 #define HIPE_OP_HAS_FOCUS 88

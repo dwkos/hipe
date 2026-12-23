@@ -1514,6 +1514,11 @@ void handle_MESSAGE(Container* c, hipe_instruction* instruction, bool locationSp
         //modes are granted at top level.
         ((ContainerTopLevel*)c)->selectFileResource(instruction->requestor, arg[0], arg[2], arg[1]);
 
+    } else if(instruction->opcode == HIPE_OP_FIFO_INFO && c->isTopLevel && arg[1].empty() && arg[2].empty()) {
+    //a query, with no framing manager to answer it: answer that nothing is known, as a framing manager does for a
+    //relationship it doesn't know, so that the client isn't left waiting.
+        c->receiveMessage(HIPE_OP_FIFO_INFO, instruction->requestor, {arg[0], "ability=\npeer-title=", "", ""}, nullptr);
+
     } else if(instruction->opcode == HIPE_OP_OPEN_LINK) {
     //special case for opening URL in user's browser if already running at top level.
         QDesktopServices::openUrl(QUrl(arg[0].c_str()));
