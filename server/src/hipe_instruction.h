@@ -555,8 +555,9 @@ extern "C" {
  * HIPE_OP_FIFO_RESPONSE (host, same requestor as the HIPE_OP_FIFO_GET_PEER): arg[0] == path of the
    FIFO resource, or blank if refused or cancelled; arg[1] == access modes granted; arg[2] == name
    the host gave the resource, without extension or, for a directory, a trailing slash; arg[3] == its file
-   type (the extension, optionally ":label"). A directory's has a slash after the extension: "app/",
-   "app/:App" or just "/".
+   type (the extension, optionally ":label"). If the client's type line lists several extensions, only the
+   one left out of the name is sent: photo.jpeg for "jpg;jpeg:JPEG picture" is "photo" and
+   "jpeg:JPEG picture". A directory's type has a slash after the extension: "app/", "app/:App" or just "/".
  * HIPE_OP_FIFO_OPEN (client, then relayed back by the host once its end is open): arg[0] == the
    resource path; arg[1] == one access mode; arg[2] == for R and W, "position" or "position,length";
    for m and M, the new name; arg[3] == for a directory resource, the entry's name.
