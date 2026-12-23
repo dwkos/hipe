@@ -116,6 +116,23 @@ int main() {
         hipe_instruction_clear(&r);
     }
 
+    /* with no path (nor anything else), the requestor alone says what it's about: any value must be kept both ways */
+    static const struct { uint64_t rq; const char *arg1, *name; } noPath[] = {
+        {7, "", "FIFO_INFO with every argument empty is relayed"},
+        {0, "", "FIFO_INFO with every argument empty and requestor 0 is relayed"},
+        {UINT64_MAX, "", "FIFO_INFO keeps a requestor of all ones"},
+        {0x8000007fdeadbeefULL, "ability=Open\npeer-title=", "FIFO_INFO with only arg[1], and a 64-bit requestor"},
+    };
+    for(unsigned i = 0; i < sizeof noPath / sizeof noPath[0]; i++) {
+        hipe_send(s, HIPE_OP_FIFO_INFO, noPath[i].rq, fr, 4, "", noPath[i].arg1, "", "");
+        alarm(10);
+        hipe_await_instruction(s, &r, HIPE_OP_FIFO_INFO);
+        alarm(0);
+        CHECK(noPath[i].name, r.location == fr && r.requestor == noPath[i].rq && argIs(&r, 0, "")
+              && argIs(&r, 1, noPath[i].arg1) && argIs(&r, 2, "") && argIs(&r, 3, ""));
+        hipe_instruction_clear(&r);
+    }
+
     /* at the top level there is no framing manager: FIFO_INFO to location 0 goes nowhere, and the session goes on */
     hipe_send(s, HIPE_OP_FIFO_INFO, 0, 0, 4, a0, "", "", "");
     hipe_send(s, HIPE_OP_APPEND_TAG, 0, 0, 4, "span", "", "", "still here");
