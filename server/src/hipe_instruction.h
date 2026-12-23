@@ -756,9 +756,13 @@ extern "C" {
  * about itself; arg[3] reserved. Properties are "key=value" lines; a message carries only keys that changed, an
  * empty value means no longer known, unknown keys are ignored. The framing manager sends arg[1] to both ends after a
  * successful HIPE_OP_FIFO_RESPONSE and when its properties change, relays an application's arg[2] to the other end
- * (never copying it into arg[1]), and answers a message with arg[1] and arg[2] both empty with its arg[1] to the
- * sender only. Keys from the framing manager: "ability" (the name of the ability the user chose), "peer-title" (the
- * other end's title as shown to the user).
+ * (never copying it into arg[1]), and answers a message with arg[1] and arg[2] both empty (a query) with its arg[1]
+ * to the sender only. A host that has received a HIPE_OP_FIFO_GET_PEER and not yet answered it may ask who sent it:
+ * a query with arg[0] empty too, and that instruction's requestor. Every query is answered with its own requestor and
+ * arg[0]; if the relationship is unknown or not the sender's, both keys below have empty values. A framing manager
+ * without support for this instruction never answers, so don't wait without a time limit. Keys from the framing
+ * manager: "ability" (the name of the ability the user chose), "peer-title" (the other end's title as shown to the
+ * user).
  */
 
 #define HIPE_OP_HAS_FOCUS 88
