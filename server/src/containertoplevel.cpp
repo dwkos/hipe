@@ -574,6 +574,14 @@ bool WebGraphicsView::viewportEvent(QEvent* event) {
     bool r = QGraphicsView::viewportEvent(event); //(passes WindowActivate on to the scene)
     if(event->type() == QEvent::WindowActivate)
         keepItemFocus();
+    else if(event->type() == QEvent::Enter && QGuiApplication::mouseButtons() == Qt::NoButton) {
+        //The pointer's come into the window, or the window's opened under it. Qt tells the page nothing until the
+        //pointer moves, and until then the page's cursors wouldn't show. So pass on where it is, as a move.
+        QEnterEvent* e = static_cast<QEnterEvent*>(event);
+        QMouseEvent move(QEvent::MouseMove, e->localPos(), e->windowPos(), e->screenPos(),
+                         Qt::NoButton, Qt::NoButton, QGuiApplication::keyboardModifiers());
+        QCoreApplication::sendEvent(viewport(), &move);
+    }
     return r;
 }
 
