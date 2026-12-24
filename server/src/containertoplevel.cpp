@@ -500,6 +500,15 @@ WebGraphicsView::WebGraphicsView() : QGraphicsView()
     //clicked in the window: typing was dropped, even with no window manager to take focus away.
     webItem->setFocus();
 
+    //Until the pointer first moves, report where it is again after the page changes: a cursor's image may only now have
+    //loaded, or a frame with another cursor appeared there, and WebKit doesn't look again by itself.
+    pointerTimer.setSingleShot(true);
+    pointerTimer.setInterval(150);
+    connect(&pointerTimer, &QTimer::timeout, this, [this] {reportPointer();});
+    sceneChanged = connect(scene, &QGraphicsScene::changed, this, [this] {
+        if(!pointerTimer.isActive()) pointerTimer.start();
+    });
+
     // Enable basic hardware acceleration features
     QWebSettings* settings = webItem->page()->settings();
     
@@ -565,6 +574,18 @@ void WebGraphicsView::keepItemFocus() {
         webItem->setFocus(Qt::ActiveWindowFocusReason);
 }
 
+void WebGraphicsView::reportPointer() {
+//Qt tells the page nothing of a pointer that the window opened under until it moves, so the page's cursors wouldn't
+//show. This passes on where it is, as a move.
+    if(!pointerInside || QGuiApplication::mouseButtons() != Qt::NoButton) return;
+    QMouseEvent move(QEvent::MouseMove, pointerAt, viewport()->mapTo(window(), pointerAt.toPoint()),
+                     viewport()->mapToGlobal(pointerAt.toPoint()), Qt::NoButton, Qt::NoButton,
+                     QGuiApplication::keyboardModifiers());
+    reportingPointer = true;
+    QCoreApplication::sendEvent(viewport(), &move);
+    reportingPointer = false;
+}
+
 void WebGraphicsView::focusInEvent(QFocusEvent* event) {
     QGraphicsView::focusInEvent(event);
     keepItemFocus();
@@ -574,13 +595,16 @@ bool WebGraphicsView::viewportEvent(QEvent* event) {
     bool r = QGraphicsView::viewportEvent(event); //(passes WindowActivate on to the scene)
     if(event->type() == QEvent::WindowActivate)
         keepItemFocus();
-    else if(event->type() == QEvent::Enter && QGuiApplication::mouseButtons() == Qt::NoButton) {
-        //The pointer's come into the window, or the window's opened under it. Qt tells the page nothing until the
-        //pointer moves, and until then the page's cursors wouldn't show. So pass on where it is, as a move.
-        QEnterEvent* e = static_cast<QEnterEvent*>(event);
-        QMouseEvent move(QEvent::MouseMove, e->localPos(), e->windowPos(), e->screenPos(),
-                         Qt::NoButton, Qt::NoButton, QGuiApplication::keyboardModifiers());
-        QCoreApplication::sendEvent(viewport(), &move);
+    else if(event->type() == QEvent::Enter) {
+        pointerAt = static_cast<QEnterEvent*>(event)->localPos();
+        pointerInside = true;
+        reportPointer();
+    } else if(event->type() == QEvent::Leave) {
+        pointerInside = false;
+    } else if(event->type() == QEvent::MouseMove && !reportingPointer) {
+        //A real move: from now on the page hears of the pointer in the usual way.
+        disconnect(sceneChanged);
+        pointerTimer.stop();
     }
     return r;
 }

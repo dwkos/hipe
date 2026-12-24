@@ -27,6 +27,7 @@
 #include <QGraphicsScene>
 #include <HipeCore/QGraphicsWebView>
 #include <QDialog>
+#include <QTimer>
 #include <deque>
 #include <functional>
 
@@ -66,6 +67,12 @@ protected:
     bool viewportEvent(QEvent* event) override;
 private:
     void keepItemFocus();
+    void reportPointer(); //for a pointer that hasn't moved yet: see the .cpp.
+    QPointF pointerAt; //where it entered
+    bool pointerInside = false;
+    bool reportingPointer = false; //the move being handled is from reportPointer()
+    QTimer pointerTimer;
+    QMetaObject::Connection sceneChanged; //(until the first real move)
 };
 
 class WebWindow : public QMainWindow {
