@@ -97,6 +97,7 @@ void Container::containerClosed()
 Container* Container::requestNew(std::string key, std::string clientName, 
                                 uint64_t pid, int themeIndex, Connection* c) {
     if(keyList->claimKey(key)) {
+        cleanUpSubFrames(); //the frame may have been deleted since its key was issued: then the request is denied.
         //find the relevant frame in the subFrames list.
         for(FrameData& fd : subFrames) {
             if(fd.hostKey.toStdString() == key) { //found it.
@@ -464,15 +465,20 @@ bool FrameData::operator==(const FrameData& other) {
 void Container::cleanUpSubFrames() {
 //removes any subframes that no longer exist in the document.
 
+    if(!frame) { //our own frame is gone, and its child frames with it.
+        subFrames.clear();
+        return;
+    }
+
     bool itemRemoved = false;
     
     do {
         itemRemoved = false; //reset the flag for this iteration.
         for(FrameData& fd : subFrames) {
             bool found = false;
-            auto frames = webElement.webFrame()->childFrames();
-            for(QWebFrame* frame : frames) {
-                if(fd.wf == frame) {
+            auto frames = frame->childFrames();
+            for(QWebFrame* child : frames) {
+                if(fd.wf == child) {
                     found = true; //found the frame, so it still exists.
                     break;
                 }
@@ -497,8 +503,6 @@ void Container::registerNewFrame(QWebFrame* wf) {
 void Container::addNewSubFrame(QWebFrame* wf) {
     //do preliminary cleanup of any subframes that no longer exist.
     cleanUpSubFrames();
-    //wf is a new frame, so an entry that already has its address belongs to a deleted frame.
-    subFrames.remove_if([wf](const FrameData& fd) { return fd.wf == wf; });
 
     //Create a new FrameData object for this subframe.
     FrameData fd;
@@ -533,6 +537,7 @@ FrameData* Container::lookupSubFrame(const QWebElement& we) {
 FrameData* Container::lookupSubFrame(QWebFrame* wf) {
     //To be called when a subframe is looked up by its QWebFrame object.
     //Returns a pointer to the FrameData object for that frame, or nullptr if not found
+    if(!wf) return nullptr; //(entries of deleted frames have a null wf)
     for(FrameData& fd : subFrames) {
         if(fd.wf == wf) {
             return &fd; //found it.

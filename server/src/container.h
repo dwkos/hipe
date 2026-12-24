@@ -23,6 +23,7 @@
 #include <HipeCore/QWebFrame>
 #include <QObject>
 #include <QAction>
+#include <QPointer>
 #include <stack>
 #include <list>
 #include <map>
@@ -45,7 +46,7 @@ class FrameData {
 //stores metadata and references relevant to a particular child container.
 public:
     QWebElement we; //reference to the <iframe> tag
-    QWebFrame* wf; //reference to the frame object which matches the <iframe> tag.
+    QPointer<QWebFrame> wf; //the frame object which matches the <iframe> tag. Null once the frame is deleted.
 
     bool claimed = false; //true if the iframe has been claimed by a client.
     QString hostKey; //once claimed, this becomes an empty string.

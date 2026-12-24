@@ -1,7 +1,7 @@
 #!/bin/sh
 # Runs hiped's tests on a private display and hiped (Xephyr, own socket and keyfile), against the hiped and
 # libhipe built in this tree. Needs Xephyr and xdotool. Build first: make in api/ and server/.
-#   server/tests/run.sh               the location, markup, text, CSS, instruction, focus, Tab order, FIFO relay, frame mouse, frame colour, dialog,
+#   server/tests/run.sh               the location, markup, text, CSS, instruction, focus, Tab order, FIFO relay, frame mouse, frame colour, frame closing, dialog,
 #                                     FIFO-making and server FIFO tests
 #   server/tests/run.sh memory        hiped's memory over repeated rebuilds of a 500-line group (must stay flat)
 #   server/tests/run.sh bench [n]     APPEND_TAG and mode 3 timings, n instructions each (default 20000)
@@ -13,7 +13,7 @@ work=$(mktemp -d /tmp/hipe-tests-XXXXXX)
 mode=${1:-tests}
 
 if [ -e "/tmp/.X11-unix/X${disp#:}" ]; then echo "display $disp is in use; set TEST_DISPLAY" >&2; exit 2; fi
-for t in locations markup text css instructions focus tabstops fifo framemouse framecolors dialogs makefifo serverfifo bench; do
+for t in locations markup text css instructions focus tabstops fifo framemouse framecolors frameclose dialogs makefifo serverfifo bench; do
     cc -Wall -O2 "$here/$t.c" -o "$work/$t" -I"$root/api/src" "$root/api/build/libhipe.a" -lpthread || exit 2
 done
 
@@ -44,6 +44,7 @@ tests)
     "$work/fifo" || status=1
     "$work/framemouse" || status=1
     "$work/framecolors" || status=1
+    "$work/frameclose" || status=1
     "$work/dialogs" || status=1
     "$work/makefifo" || status=1
     HIPE_FIFO_DIR="$work/fifodir" "$work/serverfifo" || status=1

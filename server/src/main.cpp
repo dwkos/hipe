@@ -126,6 +126,7 @@ Container* requestContainerFromKey(std::string key, std::string clientName,
 
 Connection* identifyFromFrame(QWebFrame* frame)
 {
+    if(!frame) return nullptr; //(a container whose frame was deleted also has a null frame)
     std::lock_guard<std::recursive_mutex> guard(mActiveConnections);
     for(auto& elmnt : activeConnections) {
     //each element is a pair of <int descriptor, Connection*>
