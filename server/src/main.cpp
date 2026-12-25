@@ -175,6 +175,7 @@ void incomingSocketThread() {
         guard.lock();
         for(auto& elmnt : activeConnections) {
         //elmnt is a pair; first element is the socket descriptor.
+            if(!elmnt.second->isConnected()) continue; //awaiting clean-up. (It would always be ready to read.)
             FD_SET(elmnt.first, &fds_to_watch);
             if(elmnt.first > max_fd) max_fd = elmnt.first;
         }
@@ -186,9 +187,7 @@ void incomingSocketThread() {
         if(numReady == 0) continue; //nothing ready (timeout if applicable)
         if(numReady < 0) {
             if(errno == EBADF) {
-            //A client may have disconnected but not yet been cleaned up by the service function.
-                usleep(20000); //we don't know how long until the next service cycle, but there's no point
-                //burning CPU cycles to spin this error repeatedly until then. Wait a short time; order of ~10ms.
+            //A connection was cleaned up, closing its descriptor, since the set was filled. Fill it again.
                 continue;
             }
             return; //error
@@ -199,7 +198,10 @@ void incomingSocketThread() {
             FD_CLR(serverFD, &fds_to_watch);
             numReady--;
             int clientFD = accept(serverFD, NULL, NULL);
-            new Connection(clientFD);
+            if(clientFD >= 0) {
+                FD_CLR(clientFD, &fds_to_watch); //if the number is a reused one, its old readiness isn't the new client's.
+                new Connection(clientFD);
+            }
         }
 
         guard.lock();  //check for file descriptors of active connections...

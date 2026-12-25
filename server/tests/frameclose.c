@@ -16,7 +16,7 @@
 
 
 /* Deleting an <iframe> while a client is connecting to it: the frame's key stops working, and neither hiped nor its
- * other clients are disturbed. Run by run.sh against a private hiped as the top-level client. Prints PASS/FAIL lines
+ * other clients are disturbed. Nor does a client leaving hold up the others. Run by run.sh against a private hiped as the top-level client. Prints PASS/FAIL lines
  * and exits non-zero if anything failed. */
 
 #include <hipe.h>
@@ -25,6 +25,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 
 static hipe_session s;
@@ -66,6 +67,11 @@ static int answers(hipe_loc fr) {
         if(!got) usleep(10000);
     }
     return 0;
+}
+
+static double msNow() {
+    struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t);
+    return t.tv_sec * 1e3 + t.tv_nsec / 1e6;
 }
 
 /* a client that answers every message, until it's disconnected */
@@ -128,6 +134,20 @@ int main() {
     }
     CHECK("X6 hiped survives frames deleted while their clients start", ok);
     CHECK("X7 the other framed client was left alone", kept);
+
+    int slow = 0;
+    for(int i = 0; i < 20; i++) {
+        fr = newFrame(key);
+        cs = hipe_open_session(key, 0, 0, "leaving");
+        usleep(150000); /* let hiped go idle */
+        if(cs) hipe_close_session(cs);
+        usleep(3000);
+        double t = msNow();
+        if(!alive() || msNow() - t > 30) slow++;
+        hipe_send(s, HIPE_OP_DELETE, 0, fr, 0);
+    }
+    printf("     (%d of 20 replies were slow)\n", slow);
+    CHECK("X8 a client leaving doesn't hold up another's replies", slow <= 5); /* (some may be, on a busy machine) */
 
     kill(bystander, SIGTERM);
     hipe_close_session(s);

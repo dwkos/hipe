@@ -77,6 +77,7 @@ Connection::~Connection()
     for(const std::string& path : fifos) unlink(path.c_str()); //the client's FIFOs end with it, however it ended.
     instruction_decoder_clear(&currentInstruction);
     delete container;
+    close(clientFD);
 }
 
 void Connection::sendInstruction(char opcode, uint64_t requestor, uint64_t location, const std::vector<std::string>& args)
@@ -211,8 +212,9 @@ bool Connection::service() {
 
 void Connection::disconnect() {
     connected = false;
-    shutdown(clientFD, SHUT_RDWR);
-    close(clientFD);
+    shutdown(clientFD, SHUT_RDWR); //the client sees the disconnection now.
+    //The descriptor is only closed by the destructor: until then this connection is still listed under its number,
+    //so the number mustn't be reused, nor select() given a closed descriptor.
 }
 
 void Connection::_readyRead()
