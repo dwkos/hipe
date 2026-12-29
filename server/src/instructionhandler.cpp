@@ -1033,12 +1033,21 @@ void handle_FRAME_CLOSE(Container* c, hipe_instruction*, bool, QWebElement locat
 
 
 //REQUIRES 2 ARGS
-void handle_TAKE_SNAPSHOT(Container* c, hipe_instruction* instruction, bool, QWebElement, std::string arg[]) {
+void handle_TAKE_SNAPSHOT(Container* c, hipe_instruction* instruction, bool locationSpecified, QWebElement location, std::string arg[]) {
     std::string fmt = Sanitation::toLower(arg[0].c_str(), arg[0].size());
     if(fmt != "pdf" && fmt != "png" && fmt != "svg") return; //only these formats are supported.
 
     QWebFrame* frame = c->webElement.webFrame();
-    QSize contents = frame->contentsSize();
+    //the part of the frame to show: all of it, or where the element is.
+    QRect area(QPoint(0, 0), frame->contentsSize());
+    if(locationSpecified) area = area.intersected(location.geometry());
+    QSize contents = area.size();
+
+    auto render = [&](QPainter& p) {
+        p.setClipRect(QRect(QPoint(0, 0), contents));
+        p.translate(-area.topLeft());
+        frame->renderContentsForSnapshot(&p);
+    };
 
     //Render the whole frame in screen media, at 1:1 scale, with no pagination and no
     //print stylesheet - i.e. a true snapshot of what's on screen, not a print preview.
@@ -1060,7 +1069,7 @@ void handle_TAKE_SNAPSHOT(Container* c, hipe_instruction* instruction, bool, QWe
         QImage img(contents, QImage::Format_ARGB32_Premultiplied);
         img.fill(Qt::transparent);
         QPainter p(&img);
-        frame->renderContentsForSnapshot(&p);
+        render(p);
         p.end();
         rendered = img.save(&buffer, "PNG");
     } else if(sizeOk && fmt == "pdf") {
@@ -1070,7 +1079,10 @@ void handle_TAKE_SNAPSHOT(Container* c, hipe_instruction* instruction, bool, QWe
                                  QPageSize::Inch, QString(), QPageSize::ExactMatch));
         pdf.setPageMargins(QMarginsF(0, 0, 0, 0));
         QPainter p(&pdf);
-        frame->renderContentsForSnapshot(&p);
+        //The page is a whole number of points (3/4 pixel), so perhaps slightly bigger: fill it, or a white edge shows.
+        QSizeF page = QSizeF(pdf.pageLayout().fullRectPoints().size()) * 96 / 72;
+        p.scale(page.width() / contents.width(), page.height() / contents.height());
+        render(p);
         p.end(); //flushes the page; the PDF trailer is written when 'pdf' is destroyed below.
         rendered = true;
     } else if(sizeOk && fmt == "svg") {
@@ -1088,7 +1100,7 @@ void handle_TAKE_SNAPSHOT(Container* c, hipe_instruction* instruction, bool, QWe
         svg.setViewBox(QRect(QPoint(0, 0), contents));
         svg.setResolution(96); //1 painter unit == 1 CSS pixel, matches the PDF path
         QPainter p(&svg);
-        frame->renderContentsForSnapshot(&p);
+        render(p);
         p.end();
         rendered = true;
     }

@@ -267,7 +267,8 @@ extern "C" {
  */
 
 #define HIPE_OP_TAKE_SNAPSHOT      35
-/* Takes a screenshot of the client frame.
+/* Takes a screenshot of the client frame. If a location is given, only the part of the frame where that
+ * element is (e.g. an <iframe>, for the client in it alone), with whatever's shown over it.
  * arg[0] is the file format: "pdf" or "svg" for vector screenshots, "png" for a raster
  * screenshot. Known "svg" limitation: an element with both a CSS gradient background
  * and a plain (non-rounded) border loses the gradient fill in the output (renders
