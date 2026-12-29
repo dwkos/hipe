@@ -73,7 +73,6 @@ void Tooltip::hovered(const QString&, const QString& newTitle, const QString&)
 
 void Tooltip::pointerMoved(const QPoint& viewportPos)
 {
-    if(viewportPos == pos && wakeTimer.isActive()) return; //not a real move (see WebGraphicsView::reportPointer()).
     pos = viewportPos;
     //Moving within the same element leaves a shown tooltip where it is, and restarts the wait for one not yet shown.
     if(element.isNull() && !title.isEmpty() && !suppressed)

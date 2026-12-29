@@ -500,10 +500,8 @@ WebGraphicsView::WebGraphicsView() : QGraphicsView()
     //clicked in the window: typing was dropped, even with no window manager to take focus away.
     webItem->setFocus();
 
-    //While starting up, report where a still pointer is again after the page changes: a cursor's image may only now have
-    //loaded, or a frame with another cursor appeared there, and WebKit doesn't look again by itself. This goes on until
-    //the pointer first moves after STARTUP_MS. An earlier move doesn't end it, as the page may not be ready yet.
-    sinceOpened.start();
+    //Until the pointer first moves, report where it is again after the page changes: a cursor's image may only now have
+    //loaded, or a frame with another cursor appeared there, and WebKit doesn't look again by itself.
     pointerTimer.setSingleShot(true);
     pointerTimer.setInterval(150);
     connect(&pointerTimer, &QTimer::timeout, this, [this] {reportPointer();});
@@ -604,14 +602,9 @@ bool WebGraphicsView::viewportEvent(QEvent* event) {
     } else if(event->type() == QEvent::Leave) {
         pointerInside = false;
     } else if(event->type() == QEvent::MouseMove && !reportingPointer) {
-        //A real move.
-        const int STARTUP_MS = 60000;
-        pointerAt = static_cast<QMouseEvent*>(event)->localPos();
-        if(sinceOpened.hasExpired(STARTUP_MS)) { //from now on the page hears of the pointer in the usual way.
-            disconnect(sceneChanged);
-            pointerTimer.stop();
-        } else
-            pointerTimer.start(); //(again, if it was running: once the pointer's still)
+        //A real move: from now on the page hears of the pointer in the usual way.
+        disconnect(sceneChanged);
+        pointerTimer.stop();
     }
     return r;
 }
